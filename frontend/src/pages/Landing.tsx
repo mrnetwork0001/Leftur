@@ -12,7 +12,7 @@ import { CountUp, ScrollVest, useReveal } from "../lib/motion";
 // ---------------------------------------------------------------------------
 
 const PROOF = [
-  ["66", "validator tests", "58 unit, 8 property-based"],
+  ["121", "validator tests", "107 unit, 14 property-based"],
   ["2", "live networks", "Preprod and Mainnet, full lifecycle on each"],
   ["1", "transaction per sale", "pay, fee and NFT move together"],
   ["10%", "hard fee cap", "even for the Settings admin"],
@@ -343,7 +343,7 @@ export function Landing() {
             ))}
           </ul>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] px-5 py-4">
-            <span className="text-sm text-mute">66 tests in on-chain/validators, all passing in CI.</span>
+            <span className="text-sm text-mute">121 tests in on-chain/validators, all passing in CI.</span>
             <Button to="/verify" size="sm" variant="secondary">
               Every claim and its test →
             </Button>
@@ -423,7 +423,12 @@ export function Landing() {
             <ul className="ticks mt-5 space-y-3 text-sm text-dim" data-rv="ticks">
               {[
                 "Create, claim, list, cancel, buy and final claim with burn, from this app or the CLI",
-                "ADA streams in the app; any native asset in the validators and SDK",
+                "Payroll: one transaction opens a stream for every recipient",
+                "Partial sales: split a position in two and list one half",
+                "Offers: bid on any position; the holder accepts in one transaction",
+                "Streams in ADA or any native token your wallet holds",
+                "Every Position NFT shows up in wallets as a certificate",
+                "Revenue read from the chain, and an Attack lab that tries to cheat the validators",
                 "Asks in ADA or any native asset, with an optional expiry",
                 "Fees and pause read from a contracts-library Settings UTxO",
                 "Full lifecycle on a Yaci DevKit devnet in every test run",
@@ -441,8 +446,8 @@ export function Landing() {
             <ul className="ticks mt-5 space-y-3 text-sm text-dim" data-rv="ticks">
               {[
                 "Multi-asset bundles in the app (the validators already accept them)",
-                "Partial sales: a position is sold whole",
-                "Offers and auctions: today a seller sets a fixed ask",
+                "Auctions: a sale is a fixed ask or an accepted offer",
+                "Reference scripts: the validators travel in each transaction, which caps a payroll batch",
                 ...(isDeployed("mainnet") ? [] : ["A Mainnet deployment (the app already switches networks)"]),
               ].map((t) => (
                 <li key={t} className="flex gap-3">
