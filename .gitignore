@@ -13,6 +13,16 @@ node_modules/
 # The off-chain secrets file (MNEMONIC). The root .env is the shared
 # connection seam and is committed.
 off-chain/.env
+frontend/.env
+
+# Build artifacts produced by `just build`
+on-chain/plutus.json
+blueprint/plutus.json
+
+# Yaci DevKit runtime files
+devnet/logs/
+devnet/.yaci-devnet.log
+devnet/yaci-cli.history
 
 # IDE
 .idea/
