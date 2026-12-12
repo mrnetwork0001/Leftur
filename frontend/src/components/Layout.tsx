@@ -3,7 +3,8 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Logo, NetworkBadge } from "./ui";
 import { StackLogos } from "./StackLogos";
 import { WalletButton } from "./WalletButton";
-import { FAUCET_URL } from "../lib/config";
+import { config, FAUCET_URL } from "../lib/config";
+import { MainnetBanner, NetworkSwitch } from "./NetworkSwitch";
 
 const appLinks = [
   { to: "/exchange", label: "Exchange" },
@@ -42,6 +43,7 @@ export function Layout() {
                 </NavLink>
               ))}
             </nav>
+            {!isLanding && <NetworkSwitch />}
             {!isLanding && <WalletButton />}
             <button
               className="rounded-full p-2 text-mute hover:text-paper md:hidden"
@@ -64,6 +66,7 @@ export function Layout() {
             ))}
           </nav>
         )}
+        <MainnetBanner />
       </header>
 
       <main className="flex-1">
@@ -76,7 +79,7 @@ export function Layout() {
             <Logo />
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-mute">
               A liquid secondary market for locked vesting streams on Cardano. Built on the IOG contracts-library.
-              Testnet software, not audited.
+              Not audited: on Mainnet, use amounts you can afford to lose.
             </p>
             <div className="mt-5">
               <NetworkBadge />
@@ -116,7 +119,9 @@ export function Layout() {
               <span className="label">Built with</span>
               <StackLogos size={18} muted />
             </div>
-            <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-faint">Preprod, test ADA, no real funds</span>
+            <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-faint">
+              {config.testnet ? `${config.label}, test ADA, no real funds` : "Mainnet, real ADA, not audited"}
+            </span>
           </div>
         </div>
       </footer>
