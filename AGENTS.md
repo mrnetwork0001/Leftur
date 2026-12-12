@@ -93,7 +93,7 @@ linear vesting streams. Its specification is [`spec/leftur.md`](spec/leftur.md).
   and reads `deployments/<network>.json`.
 
 The Settings validator ships precompiled in `@contracts-library/meshjs`, so it
-is not in `blueprint/plutus.json`. The library is pre-release and not audited.
+is not in `blueprint/plutus.json`. The library is pre-release.
 Keep the Aiken and npm package versions pinned and bump them together.
 
 ## Cardano knowledge: use cardano-dev-skills

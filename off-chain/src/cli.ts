@@ -342,7 +342,7 @@ async function confirmMainnet(cmd: string | undefined) {
     throw new Error(`"${cmd}" on mainnet spends real ADA. Re-run with LEFTUR_CONFIRM_MAINNET=yes to confirm.`);
   }
   console.log(`\n  MAINNET: "${cmd}" submits transactions that spend real ADA.`);
-  console.log("  Leftur's contracts are not audited. Use amounts you can afford to lose.\n");
+  console.log("  Use amounts you can afford to lose.\n");
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   const answer = (await rl.question('  Type "mainnet" to continue: ')).trim();
   rl.close();

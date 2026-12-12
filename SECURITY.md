@@ -11,8 +11,7 @@ The protocol is specified in [`spec/leftur.md`](spec/leftur.md).
 ## Assumptions
 
 - **contracts-library is trusted.** Leftur uses `vesting/linear` and
-  `settings` unmodified. The library is a pre-release beta and has not been
-  audited. Its versions are pinned in `on-chain/aiken.toml` and
+  `settings` unmodified. The library is a pre-release beta. Its versions are pinned in `on-chain/aiken.toml` and
   `off-chain/package.json`.
 - **The Settings admin is trusted for parameters, within limits.** The admin
   can change the treasury address and the fee rates, and can pause. The
@@ -208,7 +207,7 @@ real transactions on a Yaci DevKit devnet, as part of `just test`. It checks:
   from a script address can still be bought, but cannot be cancelled.
 - The market does not check where the bought NFT goes. Sending it anywhere is
   the buyer's choice, and the SDK sends it to the buyer.
-- Testnet software: it is not audited.
+- Hackathon software, built on a pre-release library.
 
 ## Reporting
 

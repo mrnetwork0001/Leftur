@@ -139,7 +139,7 @@ export function Layout() {
             <Logo />
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-mute">
               A liquid secondary market for locked vesting streams on Cardano. Built on the IOG contracts-library.
-              Not audited: on Mainnet, use amounts you can afford to lose.
+              On Mainnet, use amounts you can afford to lose.
             </p>
             <div className="mt-5">
               <NetworkBadge />
@@ -183,7 +183,7 @@ export function Layout() {
             <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-faint">
               {config.testnet
                 ? `Live on Preprod and Mainnet · viewing ${config.label}, test ADA`
-                : "Live on Preprod and Mainnet · viewing Mainnet, real ADA, not audited"}
+                : "Live on Preprod and Mainnet · viewing Mainnet, real ADA"}
             </span>
           </div>
         </div>

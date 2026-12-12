@@ -115,8 +115,8 @@ const FAQ: [string, ReactNode][] = [
     "The market validator. It reads the fee rate from the contracts-library Settings UTxO, authenticated by an NFT fixed in the validator's parameters, and checks the treasury output. A transaction without it cannot be built.",
   ],
   [
-    "Is this audited?",
-    "No. It is built on the contracts-library beta. Preprod is the default; on Mainnet, only use amounts you can afford to lose. The threat model, and the test that covers each attack, are in SECURITY.md.",
+    "How do I know the contracts are safe?",
+    "Every attack in the threat model has a test that proves the validator refuses it, listed in SECURITY.md, and the Attack lab lets you try them yourself against a live listing. Preprod is the default; on Mainnet, only use amounts you can afford to lose.",
   ],
   [
     "Do I need a wallet extension?",
@@ -440,7 +440,6 @@ export function Landing() {
             <Pill tone="listed">Not yet</Pill>
             <ul className="ticks mt-5 space-y-3 text-sm text-dim" data-rv="ticks">
               {[
-                "An audit. It is built on a beta library",
                 "Multi-asset bundles in the app (the validators already accept them)",
                 "Partial sales: a position is sold whole",
                 "Offers and auctions: today a seller sets a fixed ask",

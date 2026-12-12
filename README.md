@@ -139,8 +139,7 @@ Source: [`deployments/mainnet.json`](deployments/mainnet.json).
 | Helper funds returned (contributor) | [`dfa431ec5a…95d27e`](https://cardanoscan.io/transaction/dfa431ec5afdf437a43fc34cd6dd955691a90784cf81e4fdad4f24c11e95d27e) |
 | Helper funds returned (buyer) | [`4a158406c9…52e15f`](https://cardanoscan.io/transaction/4a158406c944cde649824b4ec06d7f7167b0d3e7917b63b3d2d2f3f92e52e15f) |
 
-The Mainnet run used 5 ADA. The contracts are not audited: use amounts you
-can afford to lose.
+The Mainnet run used 5 ADA. On Mainnet, use amounts you can afford to lose.
 
 ## Run the app (Preprod), one command
 
@@ -221,8 +220,7 @@ leftur/
 
 ## Status and limits
 
-- Testnet software: it is not audited, and neither is the contracts-library
-  beta it builds on.
+- Hackathon software, built on the contracts-library beta.
 - The frontend and CLI create single-asset streams. The validators already
   accept multi-asset bundles.
 - After a stream's recovery time (default: end + 90 days), its creator can

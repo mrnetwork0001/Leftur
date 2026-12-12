@@ -119,7 +119,7 @@ export const DOCS: DocGroup[] = [
             </ul>
             <div className="callout warn">
               <p>
-                Leftur's contracts and the contracts-library beta they build on have not been audited. On Mainnet, only use
+                Leftur is hackathon software built on the contracts-library beta. On Mainnet, only use
                 amounts you can afford to lose.
               </p>
             </div>

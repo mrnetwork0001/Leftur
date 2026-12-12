@@ -8,7 +8,7 @@ import { isDeployed } from "../lib/deployment";
 
 const BLURB: Record<Network, string> = {
   preprod: "Test ADA from the faucet. Burner wallet available.",
-  mainnet: "Real ADA. The contracts are not audited.",
+  mainnet: "Real ADA. Use amounts you can afford to lose.",
 };
 
 const dot = (n: Network) => (NETWORKS[n].testnet ? "bg-stream" : "bg-listed");

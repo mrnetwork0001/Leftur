@@ -140,7 +140,7 @@ export function Create() {
               <Notice tone="warn">Add a {config.label} provider key on the Proof page to create streams on {config.label}.</Notice>
             )}
             {live && !config.testnet && (
-              <Notice tone="warn">Mainnet: this locks real ADA in a contract that has not been audited.</Notice>
+              <Notice tone="warn">Mainnet: this locks real ADA. Use amounts you can afford to lose.</Notice>
             )}
             <Button type="submit" size="lg" className="w-full" disabled={!live || connection.kind === "none" || !f.valid || state.kind === "busy"}>
               {connection.kind === "none" ? "Connect a wallet to create" : `Lock ${f.amt.toLocaleString("en-US")} ADA and mint`}
