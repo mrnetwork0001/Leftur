@@ -71,36 +71,7 @@ export function Layout() {
     window.scrollTo({ top: 0 });
   }, [pathname]);
 
-  return (
-    <div className="flex min-h-screen flex-col">
-      <header
-        className="sticky top-0 z-30 border-b border-white/[0.06] bg-ink/75 backdrop-blur-xl"
-        style={{ paddingTop: "env(safe-area-inset-top)" }}
-      >
-        <div className="relative mx-auto flex h-14 max-w-header items-center gap-4 px-3 md:h-16 md:px-5">
-          <Link to="/" aria-label="Leftur home" className={isLanding ? "" : "hidden md:block"}>
-            <Logo />
-          </Link>
-          {!isLanding && <MobileMark />}
-          {!isLanding && (
-            <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 font-mono text-[11px] uppercase tracking-[0.14em] text-paper md:hidden">
-              {pageTitle(pathname)}
-            </span>
-          )}
-          <div className="ml-auto flex items-center gap-3">
-            <nav className="hidden items-center gap-1 md:flex">
-              {isLanding
-                ? [
-                    ...landingLinks.map((l) => (
-                      <a key={l.id} href={`#${l.id}`} className={pill(section === l.id)}>
-                        {l.label}
-                      </a>
-                    )),
-                    <NavLink key="docs" to="/docs" className={({ isActive }) => pill(isActive)}>
-                      Docs
-                    </NavLink>,
-                  ]
-                : [
+  const appNav = [
                     ...appLinks.map((l) => (
                       <NavLink
                         key={l.to}
@@ -121,7 +92,7 @@ export function Layout() {
                           <path d="M2.5 4.5 6 8l3.5-3.5" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
                       </button>
-                      <div className="invisible absolute right-0 top-full z-40 w-72 pt-2 opacity-0 transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+                      <div className="invisible absolute left-1/2 top-full z-40 w-72 -translate-x-1/2 whitespace-normal pt-2 opacity-0 transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
                         <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#0c0f18] p-1.5 shadow-2xl">
                           {moreLinks.map((l) => (
                             <NavLink
@@ -138,7 +109,42 @@ export function Layout() {
                         </div>
                       </div>
                     </div>,
-                  ]}
+                  ];
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <header
+        className="sticky top-0 z-30 border-b border-white/[0.06] bg-ink/75 backdrop-blur-xl"
+        style={{ paddingTop: "env(safe-area-inset-top)" }}
+      >
+        <div className="relative mx-auto flex h-14 max-w-header items-center gap-4 px-3 md:h-16 md:px-5">
+          {/* In the app the bar has three columns, so the menu sits in the centre. */}
+          <div className={isLanding ? "" : "hidden md:block md:flex-1"}>
+            <Link to="/" aria-label="Leftur home" className="inline-block">
+              <Logo />
+            </Link>
+          </div>
+          {!isLanding && <MobileMark />}
+          {!isLanding && (
+            <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 font-mono text-[11px] uppercase tracking-[0.14em] text-paper md:hidden">
+              {pageTitle(pathname)}
+            </span>
+          )}
+          {!isLanding && <nav className="hidden items-center gap-1 md:flex">{appNav}</nav>}
+          <div className={`ml-auto flex items-center gap-3 ${isLanding ? "" : "whitespace-nowrap md:ml-0 md:flex-1 md:justify-end"}`}>
+            <nav className={`hidden items-center gap-1 ${isLanding ? "md:flex" : ""}`}>
+              {isLanding
+                ? [
+                    ...landingLinks.map((l) => (
+                      <a key={l.id} href={`#${l.id}`} className={pill(section === l.id)}>
+                        {l.label}
+                      </a>
+                    )),
+                    <NavLink key="docs" to="/docs" className={({ isActive }) => pill(isActive)}>
+                      Docs
+                    </NavLink>,
+                  ]
+                : null}
             </nav>
             {isLanding ? null : isDocs ? (
               <div className="hidden md:block">
