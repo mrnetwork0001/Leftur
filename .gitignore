@@ -14,6 +14,8 @@ node_modules/
 # connection seam and is committed.
 off-chain/.env
 frontend/.env
+# Seed phrases of the smoke run's helper wallets (recoverable funds).
+.smoke-wallets/
 
 # Build artifacts produced by `just build`
 on-chain/plutus.json

@@ -35,10 +35,11 @@ test-integration:
 
 # --- Frontend (Vite + React) ---
 # One command: build the blueprint and SDK, install, and serve the app on
-# http://localhost:5173 against Preprod (provider key from frontend/.env or the
-# in-app "Preprod proof" page).
+# http://localhost:5173. It opens on Preprod; the network switch in the header
+# moves it to Mainnet. Provider keys come from frontend/.env or the in-app
+# Proof page.
 frontend: build
-    @echo '{{BOLD + CYAN}}▶ frontend · Preprod · http://localhost:5173{{NORMAL}}'
+    @echo '{{BOLD + CYAN}}▶ frontend · Preprod (switchable to Mainnet) · http://localhost:5173{{NORMAL}}'
     @just -f frontend/Justfile run
 
 build-frontend: build
@@ -52,6 +53,22 @@ deploy-preprod treasury="": build
 # Run the full stream lifecycle on Preprod and record every tx hash.
 smoke-preprod minutes="12": build
     CARDANO_NETWORK=preprod just -f off-chain/Justfile smoke {{minutes}}
+
+# --- Mainnet deployment (real ADA; asks you to type "mainnet" first) ---
+# Needs off-chain/.env.local: MAINNET_MNEMONIC + a mainnet provider key
+# (MAINNET_BLOCKFROST_API_KEY, MAINNET_BLOCKFROST_URL for a Demeter port, ...).
+deploy-mainnet treasury="": build
+    CARDANO_NETWORK=mainnet just -f off-chain/Justfile settings-init {{treasury}}
+
+# The same lifecycle on Mainnet with a 10 ADA stream; helper wallets are saved
+# in off-chain/.smoke-wallets/ and their funds sent back at the end.
+smoke-mainnet minutes="12": build
+    CARDANO_NETWORK=mainnet just -f off-chain/Justfile smoke {{minutes}}
+
+# Send whatever a smoke run's helper wallets still hold back to your wallet
+# (only needed if a run stopped half way). network: preprod | mainnet
+return-smoke network="preprod": build
+    CARDANO_NETWORK={{network}} just -f off-chain/Justfile return-smoke
 
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain
