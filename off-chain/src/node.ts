@@ -1,15 +1,18 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 import { config as loadDotenv } from "dotenv";
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 import {
   BlockfrostProvider,
   customNetwork,
+  KoiosProvider,
   MeshWallet,
   type NetworkInput,
   YaciProvider,
 } from "@meshsdk/core";
 
-import { GiftCardContract } from "./contract.js";
+import { LefturContract } from "./leftur.js";
 import { chainTime, ProtocolSettings, type SettingsDeployment } from "./settings.js";
 
 // Node-only helpers: reading configuration from the environment, persisting the
@@ -32,15 +35,18 @@ const demeterUrl = (network: Network, apiKey: string) =>
 //   • INDEXER_URL set → a local devnet is up (e.g. Yaci DevKit). Use a
 //     YaciProvider against its Blockfrost-compatible API; no API key is
 //     needed, and the devnet's faucet (YACI_ADMIN_URL) can fund wallets.
-//   • INDEXER_URL absent → Demeter's Blockfrost-compatible API, which needs
-//     DEMETER_API_KEY.
-export type ChainProvider = BlockfrostProvider | YaciProvider;
+//   • INDEXER_URL absent → a public provider, chosen by the first key set:
+//     BLOCKFROST_API_KEY (Blockfrost), KOIOS_API_KEY (Koios), or
+//     DEMETER_API_KEY (Demeter's Blockfrost-compatible API).
+export type ChainProvider = BlockfrostProvider | YaciProvider | KoiosProvider;
 
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
-  | { kind: "blockfrost"; url: string };
+  | { kind: "blockfrost"; url: string }
+  | { kind: "blockfrost-key"; key: string }
+  | { kind: "koios"; network: Network; token: string };
 
-export type GiftCardEnv = {
+export type LefturEnv = {
   network: Network;
   networkId: 0 | 1;
   provider: ProviderConfig;
@@ -48,7 +54,7 @@ export type GiftCardEnv = {
 };
 
 export type EnvResult =
-  | { ok: true; env: GiftCardEnv }
+  | { ok: true; env: LefturEnv }
   | { ok: false; missing: string[] };
 
 /**
@@ -83,12 +89,24 @@ export function loadEnv(
     const adminUrl = (process.env.YACI_ADMIN_URL ?? "").trim();
     provider = { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined };
   } else {
-    const apiKey = (process.env.DEMETER_API_KEY ?? "").trim();
-    if (!apiKey) missing.push("DEMETER_API_KEY (or start a local devnet: INDEXER_URL)");
-    provider = {
-      kind: "blockfrost",
-      url: demeterUrl(network in NETWORK_IDS ? network : "preview", apiKey),
-    };
+    const blockfrost = (process.env.BLOCKFROST_API_KEY ?? "").trim();
+    const koios = (process.env.KOIOS_API_KEY ?? "").trim();
+    const demeter = (process.env.DEMETER_API_KEY ?? "").trim();
+    if (blockfrost) {
+      provider = { kind: "blockfrost-key", key: blockfrost };
+    } else if (koios) {
+      provider = { kind: "koios", network, token: koios };
+    } else {
+      if (!demeter) {
+        missing.push(
+          "BLOCKFROST_API_KEY, KOIOS_API_KEY or DEMETER_API_KEY (or start a local devnet: INDEXER_URL)",
+        );
+      }
+      provider = {
+        kind: "blockfrost",
+        url: demeterUrl(network in NETWORK_IDS ? network : "preview", demeter),
+      };
+    }
   }
 
   // A signing wallet is needed in both modes.
@@ -114,6 +132,10 @@ export function createProvider(config: ProviderConfig): ChainProvider {
       ? new YaciProvider(config.url, config.adminUrl)
       : new YaciProvider(config.url);
   }
+  if (config.kind === "blockfrost-key") return new BlockfrostProvider(config.key);
+  if (config.kind === "koios") {
+    return new KoiosProvider(config.network === "mainnet" ? "api" : config.network, config.token);
+  }
   // A URL (not a project id) selects Mesh's custom-endpoint mode.
   return new BlockfrostProvider(config.url);
 }
@@ -126,7 +148,7 @@ export function createProvider(config: ProviderConfig): ChainProvider {
  * the latest block's time and slot.
  */
 export async function resolveNetwork(
-  env: GiftCardEnv,
+  env: LefturEnv,
   provider: ChainProvider,
 ): Promise<NetworkInput> {
   if (env.provider.kind !== "yaci") return env.network;
@@ -158,29 +180,44 @@ export async function resolveNetwork(
 }
 
 /**
- * Where the Settings deployment is persisted. It names public chain data (a
- * seed UTxO and a key hash), so committing it is safe; it is per network, and
- * a reset devnet needs a fresh `just settings-init`.
+ * A Leftur deployment on one network: the Settings instance everything is
+ * bound to, the scripts derived from it, and the transactions that prove it.
+ * Public chain data only, so committing it is safe. A reset devnet needs a
+ * fresh `settings-init`.
  */
-export const DEPLOYMENT_FILE = "settings.json";
+export type Deployment = {
+  network: string;
+  settings: SettingsDeployment;
+  settingsPolicyId?: string;
+  settingsTokenName?: string;
+  settingsAddress?: string;
+  vaultHash?: string;
+  vaultAddress?: string;
+  marketHash?: string;
+  marketAddress?: string;
+  /** Lifecycle step → tx hash. */
+  txs: Record<string, string>;
+};
 
-export function loadDeployment(path = DEPLOYMENT_FILE): SettingsDeployment | null {
+export const deploymentFile = (network: string) => `../deployments/${network}.json`;
+
+export function loadDeployment(network: string): Deployment | null {
+  const path = deploymentFile(network);
   if (!existsSync(path)) return null;
-  return JSON.parse(readFileSync(path, "utf-8")) as SettingsDeployment;
+  return JSON.parse(readFileSync(path, "utf-8")) as Deployment;
 }
 
-export function saveDeployment(
-  deployment: SettingsDeployment,
-  path = DEPLOYMENT_FILE,
-): void {
-  writeFileSync(path, `${JSON.stringify(deployment, null, 2)}\n`);
+export function saveDeployment(d: Deployment): void {
+  const path = deploymentFile(d.network);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(d, null, 2)}\n`);
 }
 
 /**
  * Wire up a provider (Yaci devnet or Demeter, per the environment) and a
  * mnemonic-backed MeshWallet. The wallet is initialized and ready to use.
  */
-export async function createWalletFromEnv(env: GiftCardEnv): Promise<{
+export async function createWalletFromEnv(env: LefturEnv): Promise<{
   wallet: MeshWallet;
   provider: ChainProvider;
 }> {
@@ -201,31 +238,31 @@ export async function createWalletFromEnv(env: GiftCardEnv): Promise<{
 
 /**
  * Wire up the provider, the wallet, the Settings instance in `deployment`, and
- * a GiftCardContract gated by it. Backend convenience; a frontend constructs
- * ProtocolSettings / GiftCardContract directly with its own wallet.
+ * a LefturContract bound to it. Backend convenience; a frontend constructs
+ * LefturContract directly with its own wallet.
  */
-export async function createGiftCardContractFromEnv(options: {
-  env: GiftCardEnv;
+export async function createLefturFromEnv(options: {
+  env: LefturEnv;
   deployment: SettingsDeployment;
 }): Promise<{
-  contract: GiftCardContract;
+  leftur: LefturContract;
   settings: ProtocolSettings;
   wallet: MeshWallet;
   provider: ChainProvider;
+  network: NetworkInput;
 }> {
   const { env, deployment } = options;
   const { wallet, provider } = await createWalletFromEnv(env);
   const network = await resolveNetwork(env, provider);
-
   const settings = new ProtocolSettings({ provider, wallet, network, deployment });
-  const contract = new GiftCardContract({
+  const leftur = new LefturContract({
     provider,
     network,
+    networkId: env.networkId,
     wallet,
     settings: settings.ref,
   });
-
-  return { contract, settings, wallet, provider };
+  return { leftur, settings, wallet, provider, network };
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
