@@ -192,19 +192,138 @@ The final claim, at or after `end_time`, must burn the NFT.
 - `vault_recover_before_recovery_time_fails`
 - `vault_recover_by_non_locker_fails`
 
+### 9. A sale by the treasury itself
+
+**Attack:** the listing's seller is the treasury address. The seller's payment
+and the fee are then owed at one address, and counting the same tagged outputs
+once for each would let a buyer pay `ask − fee` in total.
+
+**Mitigation:** when `seller == treasury`, the market requires the whole ask at
+that address. This was found by the app's Attack lab, whose dry-run of a
+one-lovelace-short fee was accepted on such a listing; the validator was fixed
+and redeployed.
+
+**Tests:**
+- `market_buy_from_treasury_seller_skipping_fee_fails`
+- `market_buy_from_treasury_seller_paying_in_full`
+
+### 10. Batch creation (payroll)
+
+**Attack:** open several streams in one transaction and pay one stream's fee
+for all of them, back two Position NFTs with one vault, underfund a vault, or
+mint extra or vanity-named NFTs alongside the batch.
+
+**Mitigation:** `CreateMany` derives every NFT name from the spent `seed` and
+the stream's index, requires the minted set to be exactly those names, checks
+each vault output against the same rules as a single `Create` (its datum names
+its own NFT, so an output cannot serve two), and requires the treasury to
+receive the **sum** of all the streams' fees per asset, tagged with `seed`.
+
+**Tests:**
+- `create_many_paying_only_one_streams_fee_fails`
+- `create_many_fee_one_lovelace_short_fails`
+- `create_many_reusing_one_vault_for_two_nfts_fails`
+- `create_many_with_an_underfunded_vault_fails`
+- `create_many_minting_an_extra_nft_fails`
+- `create_many_minting_a_vanity_name_fails`
+- `create_many_minting_two_of_one_nft_fails`
+- `create_many_without_spending_seed_fails`
+- `create_many_with_swapped_datums_fails`
+- `create_many_while_paused_fails`
+- `prop_create_many_fee_sum_is_accepted`
+- `prop_create_many_fee_short_is_rejected`
+
+### 11. Splitting a position
+
+**Attack:** use a split to take funds out of the vault, inflate the two parts'
+totals so more vests than was locked, give one part less than its share,
+shorten the schedule, change who can recover, or mint the two new NFTs without
+a real split.
+
+**Mitigation:** the vault's `SplitPosition` requires both parts at the vault's
+own address with the same schedule, locker and recovery time, totals that are
+positive and add up exactly, and locked funds shared in proportion (floored
+for the first part, the rest for the second, so nothing is lost). The original
+NFT must be burned. The mint side (`MintSplit`) only passes when the named
+vault input is really spent with `SplitPosition`, and allows exactly the burn
+and the two derived names.
+
+**Tests:**
+- `split_with_inflated_totals_fails`
+- `split_keeping_one_lovelace_fails`
+- `split_with_unfair_shares_fails`
+- `split_with_a_zero_part_fails`
+- `split_with_an_earlier_end_time_fails`
+- `split_changing_the_locker_fails`
+- `split_sending_a_part_out_of_the_vault_fails`
+- `split_without_burning_the_position_fails`
+- `split_using_one_output_twice_fails`
+- `split_with_a_vanity_name_fails`
+- `split_mint_while_the_vault_only_claims_fails`
+- `split_mint_for_a_wallet_utxo_fails`
+- `split_mint_with_an_extra_nft_fails`
+- `split_mint_without_the_burn_fails`
+- `prop_split_proportional_shares_are_accepted`
+- `prop_split_losing_one_lovelace_is_rejected`
+
+### 12. Offers
+
+**Attack:** take an offer's funds without delivering the Position NFT, deliver
+a different or counterfeit NFT, send the NFT somewhere other than the bidder,
+settle two offers with one NFT, skip or redirect the fee, accept after expiry,
+or withdraw someone else's offer.
+
+**Mitigation:** `Accept` requires the exact `(policy, name)` token in an output
+to the bidder, and the fee in an output to the treasury, both tagged with the
+offer's own output reference, so one delivery settles one offer. The fee rate
+comes from the authenticated Settings UTxO. An expiring offer needs a validity
+range that ends before the deadline. `Withdraw` needs the bidder's signature.
+Because a split burns the NFT, the position behind a name cannot be swapped
+for a smaller one after the offer is made.
+
+**Tests:**
+- `offer_accept_without_delivering_the_nft_fails`
+- `offer_accept_sending_the_nft_elsewhere_fails`
+- `offer_accept_delivering_another_position_fails`
+- `offer_accept_delivering_a_counterfeit_nft_fails`
+- `offer_accept_underpaying_fee_fails`
+- `offer_accept_paying_fee_to_the_seller_fails`
+- `offer_one_nft_cannot_settle_two_offers`
+- `offer_accept_with_untagged_nft_fails`
+- `offer_accept_with_counterfeit_zero_fee_settings_fails`
+- `offer_accept_after_expiry_fails`
+- `offer_accept_with_unbounded_range_on_expiring_offer_fails`
+- `offer_with_zero_amount_cannot_be_accepted`
+- `offer_accept_while_paused_fails`
+- `offer_withdraw_without_signature_fails`
+- `offer_withdraw_by_seller_fails`
+- `prop_offer_fee_exact_is_accepted`
+- `prop_offer_fee_short_is_rejected`
+
 ## End-to-end
 
 `off-chain/src/lifecycle.integration.test.ts` runs the whole lifecycle with
 real transactions on a Yaci DevKit devnet, as part of `just test`. It checks:
 
-- the treasury received the exact trade fee;
-- the stream is closed;
-- the Position NFT was burned.
+- the treasury received the trade fee, on the sale and on the accepted offer;
+- a batch opens two streams, one is split in two, one half is sold through an
+  accepted offer, and a second offer is withdrawn;
+- every stream is closed and every Position NFT burned at the end.
 
 ## Known limitations
 
 - The seller address must have a key payment credential to cancel. A listing
   from a script address can still be bought, but cannot be cancelled.
+- An offer is for the position as it stands when accepted: the holder can
+  claim what has vested first. Bidders should set short expiries; the app
+  shows this next to the offer form.
+- An ADA output cannot be smaller than the ledger minimum (about 1 ADA). The
+  SDK pays fee outputs of at least 1.5 ADA, so on a small ADA trade the
+  treasury receives more than the 0.5 % the validator requires. The validator
+  itself only requires the percentage.
+- The Position NFT's CIP-25 metadata (name, picture, amount) is written at
+  mint and is informational. The validators never read it, and it shows the
+  stream's size at mint, not what is still locked.
 - The market does not check where the bought NFT goes. Sending it anywhere is
   the buyer's choice, and the SDK sends it to the buyer.
 - Hackathon software, built on a pre-release library.
