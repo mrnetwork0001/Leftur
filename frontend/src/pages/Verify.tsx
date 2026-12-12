@@ -12,12 +12,12 @@ import {
   Segmented,
   Spinner,
 } from "../components/ui";
-import { config, explorer, type ProviderKind } from "../lib/config";
+import { config, explorer, keyNetworkMismatch, type ProviderKind } from "../lib/config";
 import { useStreams } from "../lib/streams";
 import { useWallet } from "../lib/wallet";
 
 // Every claim the landing page makes, the validator code that enforces it, the
-// Aiken tests that prove it, and the Preprod transaction that shows it.
+// Aiken tests that prove it, and the on-chain transaction that shows it.
 
 type Claim = { claim: string; where: string; tests: string[]; tx?: string };
 
@@ -99,6 +99,7 @@ export function Verify() {
   const { streams, params, error } = useStreams();
   const [provider, setProvider] = useState<ProviderKind>(providerSettings.provider);
   const [key, setKey] = useState(providerSettings.key);
+  const [apiKey, setApiKey] = useState(providerSettings.apiKey ?? "");
   const [saved, setSaved] = useState(false);
   const d = deployment;
   const txs = d?.txs ?? {};
@@ -169,7 +170,7 @@ export function Verify() {
           </Glass>
 
           <Glass className="overflow-hidden">
-            <GlassHead title="Lifecycle on Preprod" meta="written by just smoke-preprod" />
+            <GlassHead title={`Lifecycle on ${config.label}`} meta={`written by just smoke-${config.network}`} />
             <ol className="divide-y divide-white/[0.05]">
               {LIFECYCLE.map(([k, label], i) => (
                 <li key={k} className="grid gap-1 px-5 py-3.5 sm:grid-cols-[280px_1fr] sm:gap-4">
@@ -200,6 +201,7 @@ export function Verify() {
                   options={[
                     ["blockfrost", "Blockfrost"],
                     ["koios", "Koios"],
+                    ["url", "Endpoint URL"],
                   ]}
                 />
               </div>
@@ -209,13 +211,38 @@ export function Verify() {
                   setKey(e.target.value);
                   setSaved(false);
                 }}
-                placeholder={provider === "blockfrost" ? "preprodXXXXXXXXXXXXXXXX" : "Koios API token"}
+                placeholder={
+                  provider === "blockfrost"
+                    ? `${config.network}XXXXXXXXXXXXXXXX`
+                    : provider === "koios"
+                      ? "Koios API token"
+                      : `https://cardano-${config.network}.blockfrost-m1.dmtr.host`
+                }
                 className={`${inputCls} mt-3 font-mono`}
               />
+              {provider === "url" && (
+                <input
+                  value={apiKey}
+                  onChange={(e) => {
+                    setApiKey(e.target.value);
+                    setSaved(false);
+                  }}
+                  placeholder="API key (Demeter port key, if the endpoint needs one)"
+                  type="password"
+                  autoComplete="off"
+                  className={`${inputCls} mt-2 font-mono`}
+                />
+              )}
+              {keyNetworkMismatch({ provider, key }) && (
+                <p className="mt-2 text-xs text-refused">
+                  This is a {keyNetworkMismatch({ provider, key })} key. {config.label} needs a key that starts with "
+                  {config.network}".
+                </p>
+              )}
               <Button
                 className="mt-3 w-full"
                 onClick={() => {
-                  setProviderSettings({ provider, key: key.trim() });
+                  setProviderSettings({ provider, key: key.trim(), apiKey: provider === "url" ? apiKey.trim() : undefined });
                   setSaved(true);
                 }}
               >
@@ -226,11 +253,15 @@ export function Verify() {
                 <a href="https://blockfrost.io" target="_blank" rel="noreferrer" className="text-azure hover:underline">
                   blockfrost.io
                 </a>{" "}
-                (choose Preprod) or{" "}
+                (choose {config.label}),{" "}
                 <a href="https://koios.rest" target="_blank" rel="noreferrer" className="text-azure hover:underline">
                   koios.rest
-                </a>
-                .
+                </a>{" "}
+                or a Blockfrost port from{" "}
+                <a href="https://demeter.run" target="_blank" rel="noreferrer" className="text-azure hover:underline">
+                  demeter.run
+                </a>{" "}
+                (its endpoint and API key).
               </p>
             </div>
           </Glass>
@@ -273,7 +304,7 @@ export function Verify() {
             ) : (
               <div className="p-5">
                 <Notice tone="warn">
-                  No deployment record for {config.network} yet. Run <code>just deploy-preprod</code> to create one.
+                  No deployment record for {config.network} yet. Run <code>just deploy-{config.network}</code> to create one.
                 </Notice>
               </div>
             )}
