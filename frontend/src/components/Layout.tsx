@@ -70,18 +70,6 @@ export function Layout() {
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
         <div className="relative mx-auto flex h-14 max-w-header items-center gap-4 px-3 md:h-16 md:px-5">
-          {isLanding && (
-            <button
-              className="grid h-11 w-11 place-items-center rounded-full text-mute hover:text-paper md:hidden"
-              onClick={() => setOpen(true)}
-              aria-label="Open menu"
-              aria-expanded={open}
-            >
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M4 7h16M4 12h16M4 17h10" strokeLinecap="round" />
-              </svg>
-            </button>
-          )}
           <Link to="/" aria-label="Leftur home" className={isLanding ? "" : "hidden md:block"}>
             <Logo />
           </Link>
@@ -111,7 +99,7 @@ export function Layout() {
                   ))}
             </nav>
             {isLanding || isDocs ? (
-              <div className={isLanding ? "" : "hidden md:block"}>
+              <div className="hidden md:block">
                 <Button to="/exchange" size="sm">
                   Launch app
                 </Button>
@@ -123,6 +111,18 @@ export function Layout() {
                 </div>
                 <WalletButton />
               </>
+            )}
+            {isLanding && (
+              <button
+                className="grid h-11 w-11 place-items-center rounded-full text-mute hover:text-paper md:hidden"
+                onClick={() => setOpen(true)}
+                aria-label="Open menu"
+                aria-expanded={open}
+              >
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M4 7h16M4 12h16M4 17h10" strokeLinecap="round" />
+                </svg>
+              </button>
             )}
           </div>
         </div>

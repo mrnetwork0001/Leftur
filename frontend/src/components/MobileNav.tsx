@@ -179,7 +179,7 @@ export function LandingDrawer({ open, onClose, links }: { open: boolean; onClose
         role="dialog"
         aria-modal="true"
         aria-label="Menu"
-        className={`absolute inset-y-0 left-0 flex h-[100dvh] w-[min(88vw,320px)] flex-col border-r border-white/10 bg-[#0c0f18] transition-transform duration-300 ease-[cubic-bezier(.2,.75,.2,1)] ${open ? "translate-x-0" : "-translate-x-[102%]"}`}
+        className={`absolute inset-y-0 right-0 flex h-[100dvh] w-[min(88vw,320px)] flex-col border-l border-white/10 bg-[#0c0f18] transition-transform duration-300 ease-[cubic-bezier(.2,.75,.2,1)] ${open ? "translate-x-0" : "translate-x-[102%]"}`}
       >
         <div className="flex h-16 items-center justify-between px-5">
           <Logo />
