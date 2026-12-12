@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Certificate } from "../components/Certificate";
+import { OffersPanel, type OfferRole } from "../components/Offers";
 import { CancelButton, ClaimButton, ListForm } from "../components/PositionActions";
+import { SplitForm, SplitLinks, recallSplit } from "../components/SplitForm";
 import { VestingChart } from "../components/VestingChart";
 import {
   Address,
@@ -16,6 +18,7 @@ import {
   StatePill,
 } from "../components/ui";
 import { useHoldings } from "../lib/holdings";
+import { useOffers } from "../lib/offers";
 import { findDemo, useNow, useStreams } from "../lib/streams";
 import { useWallet } from "../lib/wallet";
 import { claimable, fmtAmount, fmtDuration, fmtPct, quote, vestedQuantity } from "../lib/yield";
@@ -31,12 +34,14 @@ export function StreamPage() {
   const { streams, params, live } = useStreams();
   const { deployment } = useWallet();
   const { address, holdings } = useHoldings();
+  const { offers, byUnit, error: offersError } = useOffers();
   const now = useNow(1000);
   const [buying, setBuying] = useState(false);
 
   const view = id.startsWith("demo-") ? findDemo(id) : streams?.find((s) => s.id === id);
 
   if (!view) {
+    const parts = streams !== null ? recallSplit(id) : null;
     return (
       <div className="mx-auto max-w-page px-5 pt-12">
         <PageHeader label="Stream" title="Position" accent="not found." />
@@ -57,6 +62,12 @@ export function StreamPage() {
                 : "Add a provider key on the Proof page to read live streams."}
           </Notice>
         </div>
+        {parts && (
+          <div className="mt-6 max-w-xl">
+            <div className="label">You split this position into two</div>
+            <SplitLinks parts={parts} />
+          </div>
+        )}
       </div>
     );
   }
@@ -69,6 +80,7 @@ export function StreamPage() {
   const isSeller = Boolean(address && view.listing?.seller === address);
   const amt = (v: bigint) => `${fmtAmount(v, view.asset.decimals, 2)} ${view.asset.ticker}`;
   const feeBps = params?.tradeFeeBps ?? 50;
+  const role: OfferRole = holds ? "holder" : isSeller ? "seller" : address ? "other" : "none";
 
   return (
     <div className="mx-auto max-w-page px-5 pt-12">
@@ -133,6 +145,18 @@ export function StreamPage() {
                       <ListForm view={view} now={now} />
                     </div>
                   )}
+                  {now < s.end && (
+                    <details className="group border-t border-white/[0.06] pt-5">
+                      <summary className="label cursor-pointer list-none hover:text-paper">
+                        <span className="text-azure group-open:hidden">+ </span>
+                        <span className="hidden text-azure group-open:inline">− </span>
+                        Split to sell a part
+                      </summary>
+                      <div className="mt-4">
+                        <SplitForm view={view} />
+                      </div>
+                    </details>
+                  )}
                 </>
               )}
               {!view.demo && view.state === "streaming" && !holds && (
@@ -149,6 +173,17 @@ export function StreamPage() {
               )}
             </div>
           </Glass>
+
+          <OffersPanel
+            view={view}
+            now={now}
+            offers={byUnit.get(view.id)}
+            loading={offers === null}
+            error={offersError}
+            role={role}
+            address={address}
+            feeBps={feeBps}
+          />
         </div>
 
         {/* Right: schedule and facts */}

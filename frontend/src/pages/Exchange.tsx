@@ -1,5 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { OffersChip } from "../components/Offers";
+import { useOffers } from "../lib/offers";
 import { Button, Glass, Notice, PageHeader, Pill, Segmented, Stat, StatGrid, StatePill, VestingBar } from "../components/ui";
 import { useStreams, type StreamView } from "../lib/streams";
 import { fmtAmount, fmtDuration, fmtPct, quote, vestedQuantity } from "../lib/yield";
@@ -13,6 +15,7 @@ const HEAD = ["Stream · amounts in ADA", "State", "Locked", "Vested", "Ask", "D
 
 export function Exchange() {
   const { streams, params, error, live, now } = useStreams();
+  const { byUnit } = useOffers();
   const [filter, setFilter] = useState<Filter>("listed");
   const [sort, setSort] = useState<Sort>("apy");
   const [buying, setBuying] = useState<StreamView | null>(null);
@@ -154,6 +157,9 @@ export function Exchange() {
                     <div className="truncate font-mono text-[11px] text-mute">
                       {v.category} · {v.position.slice(2, 10)}
                       {v.demo && <span className="text-listed"> · demo</span>}
+                    </div>
+                    <div className="mt-1.5 empty:hidden">
+                      <OffersChip offers={byUnit.get(v.id)} now={now} />
                     </div>
                   </div>
                 </div>

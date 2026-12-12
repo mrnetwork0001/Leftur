@@ -1,7 +1,10 @@
 import { Link } from "react-router-dom";
+import { ExpiryPill, OffersChip, WithdrawOfferButton, offerAmountText } from "../components/Offers";
 import { CancelButton, ClaimButton, ListForm } from "../components/PositionActions";
+import { SplitForm } from "../components/SplitForm";
 import { Button, Glass, Notice, PageHeader, Stat, StatGrid, StatePill, VestingBar } from "../components/ui";
 import { useHoldings } from "../lib/holdings";
+import { offerKey, useOffers, type Offer } from "../lib/offers";
 import { useNow, useStreams, type StreamView } from "../lib/streams";
 import { claimable, fmtAmount, fmtDuration, vestedQuantity } from "../lib/yield";
 import { config } from "../lib/config";
@@ -12,7 +15,7 @@ function pct(s: StreamView["stream"], now: number) {
   return { vested, claimed };
 }
 
-function PositionCard({ view, now }: { view: StreamView; now: number }) {
+function PositionCard({ view, now, offers }: { view: StreamView; now: number; offers: Offer[] | undefined }) {
   const s = view.stream;
   const { vested, claimed } = pct(s, now);
   const amt = (v: bigint) => `${fmtAmount(v, view.asset.decimals, 2)} ${view.asset.ticker}`;
@@ -26,6 +29,9 @@ function PositionCard({ view, now }: { view: StreamView; now: number }) {
           <div className="mt-0.5 font-mono text-[11px] text-mute">{view.position.slice(2, 18)}…</div>
         </div>
         <StatePill state={view.state} />
+      </div>
+      <div className="mt-3 empty:hidden">
+        <OffersChip offers={offers} now={now} to={`/stream/${view.id}`} />
       </div>
       <div className="mt-5">
         <div className="mb-2 flex justify-between font-mono text-[11px] text-mute">
@@ -60,6 +66,18 @@ function PositionCard({ view, now }: { view: StreamView; now: number }) {
           </div>
         </details>
       )}
+      {now < s.end && (
+        <details className="group mt-4 border-t border-white/[0.06] pt-4">
+          <summary className="label cursor-pointer list-none hover:text-paper">
+            <span className="text-azure group-open:hidden">+ </span>
+            <span className="hidden text-azure group-open:inline">− </span>
+            Split to sell a part
+          </summary>
+          <div className="mt-4">
+            <SplitForm view={view} />
+          </div>
+        </details>
+      )}
     </Glass>
   );
 }
@@ -67,7 +85,10 @@ function PositionCard({ view, now }: { view: StreamView; now: number }) {
 export function Portfolio() {
   const { streams, live, error } = useStreams();
   const { address, holdings } = useHoldings();
+  const { offers, byUnit, error: offersError } = useOffers();
   const now = useNow(1000);
+  const myOffers = (offers ?? []).filter((o) => address && o.datum.bidder === address);
+  const labelOf = (o: Offer) => streams?.find((v) => v.id === o.unit)?.label;
 
   const held = (streams ?? []).filter((v) => !v.demo && holdings?.units.has(v.id));
   const listed = (streams ?? []).filter((v) => !v.demo && v.state === "listed" && v.listing?.seller === address);
@@ -137,7 +158,7 @@ export function Portfolio() {
           ) : (
             <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {held.map((v) => (
-                <PositionCard key={v.id} view={v} now={now} />
+                <PositionCard key={v.id} view={v} now={now} offers={byUnit.get(v.id)} />
               ))}
             </div>
           )}
@@ -160,9 +181,56 @@ export function Portfolio() {
                       </span>
                       {v.listing!.expiry && ` · expires ${new Date(v.listing!.expiry).toLocaleDateString()}`}
                     </div>
+                    <div className="mt-2 empty:hidden">
+                      <OffersChip offers={byUnit.get(v.id)} now={now} to={`/stream/${v.id}`} />
+                    </div>
                   </div>
                   <StatePill state="listed" />
                   <CancelButton view={v} />
+                </div>
+              ))}
+            </Glass>
+          )}
+
+          <h2 className="label mt-14">My offers</h2>
+          {offersError && (
+            <div className="mt-4">
+              <Notice tone="error" title="Could not read offers">
+                {offersError}
+              </Notice>
+            </div>
+          )}
+          {offers === null ? (
+            <p className="mt-4 text-sm text-mute">Reading {config.label}…</p>
+          ) : myOffers.length === 0 ? (
+            <p className="mt-4 text-sm text-mute">
+              No open offers. Bid on any position from its page on the exchange.
+            </p>
+          ) : (
+            <Glass className="mt-4 divide-y divide-white/[0.05]">
+              {myOffers.map((o) => (
+                <div key={offerKey(o)} className="grid items-center gap-4 p-5 md:grid-cols-[1fr_auto_240px]">
+                  <div className="min-w-0">
+                    {o.stream ? (
+                      <Link to={`/stream/${o.unit}`} className="block truncate font-medium text-paper hover:text-azure">
+                        {labelOf(o) ?? `Stream ${o.datum.position.slice(2, 10)}`}
+                      </Link>
+                    ) : (
+                      <div className="truncate font-medium text-paper">Position {o.datum.position.slice(2, 10)}</div>
+                    )}
+                    <div className="mt-1 text-sm text-dim">
+                      Your offer <span className="num text-paper">{offerAmountText(o)}</span>
+                    </div>
+                    {!o.stream && (
+                      <div className="mt-1 text-xs text-listed">
+                        Position was split or closed. This offer can no longer be accepted; withdraw it.
+                      </div>
+                    )}
+                  </div>
+                  <div className="justify-self-start md:justify-self-auto">
+                    <ExpiryPill offer={o} now={now} />
+                  </div>
+                  <WithdrawOfferButton offer={o} />
                 </div>
               ))}
             </Glass>
