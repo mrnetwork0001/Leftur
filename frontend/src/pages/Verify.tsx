@@ -135,7 +135,7 @@ export function Verify() {
       <div className="mt-10 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <div className="space-y-6">
           <Glass className="overflow-hidden">
-            <GlassHead title="Claims" meta={`${CLAIMS.length} claims · 66 tests in on-chain/validators`} />
+            <GlassHead title="Claims" meta={`${CLAIMS.length} claims · 121 tests in on-chain/validators`} />
             <ul className="divide-y divide-white/[0.05]">
               {CLAIMS.map((c) => (
                 <li key={c.claim} className="grid gap-3 px-5 py-4 lg:grid-cols-[1.2fr_1fr]">
@@ -297,6 +297,8 @@ export function Verify() {
                   { label: "Vault address", value: d.vaultAddress ? <Address value={d.vaultAddress} /> : "—" },
                   { label: "Market hash", value: d.marketHash ? <Address value={d.marketHash} kind="none" /> : "—" },
                   { label: "Market address", value: d.marketAddress ? <Address value={d.marketAddress} /> : "—" },
+                  { label: "Offer hash", value: d.offerHash ? <Address value={d.offerHash} kind="none" /> : "—" },
+                  { label: "Offer address", value: d.offerAddress ? <Address value={d.offerAddress} /> : "—" },
                   { label: "Settings policy", value: d.settingsPolicyId ? <Address value={d.settingsPolicyId} kind="policy" /> : "—" },
                   { label: "Settings address", value: d.settingsAddress ? <Address value={d.settingsAddress} /> : "—" },
                 ]}

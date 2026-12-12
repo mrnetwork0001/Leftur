@@ -57,6 +57,9 @@ const TITLES: [string, string][] = [
   ["/create", "Create"],
   ["/portfolio", "My streams"],
   ["/verify", "Proof"],
+  ["/payroll", "Payroll"],
+  ["/revenue", "Revenue"],
+  ["/attacks", "Attack lab"],
   ["/docs", "Docs"],
 ];
 export const pageTitle = (path: string) => TITLES.find(([p]) => path.startsWith(p))?.[1] ?? "";
@@ -131,6 +134,9 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
       >
         <div className="mx-auto mt-3 h-1 w-10 rounded-full bg-white/15" />
         <div className="label px-5 pb-2 pt-5">Leftur</div>
+        <Row to="/payroll" onClick={onClose} hint="Pay a team in one transaction">Payroll</Row>
+        <Row to="/revenue" onClick={onClose} hint="Fees earned, read from the chain">Revenue</Row>
+        <Row to="/attacks" onClick={onClose} hint="Try to cheat the validators">Attack lab</Row>
         <Row to="/docs" onClick={onClose} hint="Guides, protocol, SDK">Docs</Row>
         <Row to="/" onClick={onClose} hint="Landing page">Home</Row>
         <div className="label px-5 pb-2 pt-6">Network</div>

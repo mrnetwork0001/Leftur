@@ -8,6 +8,9 @@ import { StreamPage } from "./pages/StreamPage";
 import { Create } from "./pages/Create";
 import { Portfolio } from "./pages/Portfolio";
 import { Verify } from "./pages/Verify";
+import { Payroll } from "./pages/Payroll";
+import { Revenue } from "./pages/Revenue";
+import { AttackLab } from "./pages/AttackLab";
 import { DocsPage } from "./pages/docs/DocsPage";
 
 export default function App() {
@@ -24,6 +27,9 @@ export default function App() {
             <Route path="/create" element={<Create />} />
             <Route path="/portfolio" element={<Portfolio />} />
             <Route path="/verify" element={<Verify />} />
+            <Route path="/payroll" element={<Payroll />} />
+            <Route path="/revenue" element={<Revenue />} />
+            <Route path="/attacks" element={<AttackLab />} />
             <Route path="/docs" element={<Navigate to="/docs/overview" replace />} />
             <Route path="/docs/:slug" element={<DocsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

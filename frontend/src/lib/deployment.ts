@@ -13,6 +13,8 @@ export type Deployment = {
   vaultAddress?: string;
   marketHash?: string;
   marketAddress?: string;
+  offerHash?: string;
+  offerAddress?: string;
   txs: Record<string, string>;
 };
 

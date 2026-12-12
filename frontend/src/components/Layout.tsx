@@ -10,9 +10,16 @@ import { AppTabBar, LandingDrawer, MobileMark, pageTitle } from "./MobileNav";
 const appLinks = [
   { to: "/exchange", label: "Exchange" },
   { to: "/create", label: "Create" },
+  { to: "/payroll", label: "Payroll" },
   { to: "/portfolio", label: "My streams" },
   { to: "/verify", label: "Proof" },
-  { to: "/docs", label: "Docs" },
+];
+
+// Second row of destinations, behind "More" so the bar fits a laptop.
+const moreLinks = [
+  { to: "/revenue", label: "Revenue", hint: "Fees the treasury has earned, read from the chain" },
+  { to: "/attacks", label: "Attack lab", hint: "Try to cheat the validators; watch them refuse" },
+  { to: "/docs", label: "Docs", hint: "Guides, protocol, SDK" },
 ];
 
 // The landing page's menu follows its own sections.
@@ -92,11 +99,41 @@ export function Layout() {
                       Docs
                     </NavLink>,
                   ]
-                : appLinks.map((l) => (
-                    <NavLink key={l.to} to={l.to} className={({ isActive }) => pill(isActive)}>
-                      {l.label}
-                    </NavLink>
-                  ))}
+                : [
+                    ...appLinks.map((l) => (
+                      <NavLink key={l.to} to={l.to} className={({ isActive }) => pill(isActive)}>
+                        {l.label}
+                      </NavLink>
+                    )),
+                    <div key="more" className="group relative">
+                      <button
+                        type="button"
+                        aria-haspopup="true"
+                        className={`${pill(moreLinks.some((l) => pathname.startsWith(l.to)))} inline-flex items-center gap-1.5`}
+                      >
+                        More
+                        <svg viewBox="0 0 12 12" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="1.8">
+                          <path d="M2.5 4.5 6 8l3.5-3.5" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </button>
+                      <div className="invisible absolute right-0 top-full z-40 w-72 pt-2 opacity-0 transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+                        <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#0c0f18] p-1.5 shadow-2xl">
+                          {moreLinks.map((l) => (
+                            <NavLink
+                              key={l.to}
+                              to={l.to}
+                              className={({ isActive }) =>
+                                `block rounded-xl px-3.5 py-2.5 transition hover:bg-white/[0.06] ${isActive ? "bg-white/[0.05]" : ""}`
+                              }
+                            >
+                              <div className="text-[13.5px] text-paper">{l.label}</div>
+                              <div className="mt-0.5 text-xs leading-snug text-mute">{l.hint}</div>
+                            </NavLink>
+                          ))}
+                        </div>
+                      </div>
+                    </div>,
+                  ]}
             </nav>
             {isLanding ? null : isDocs ? (
               <div className="hidden md:block">

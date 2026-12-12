@@ -62,6 +62,8 @@ function Deployments() {
                   ["Vault address", link(n, "address", d?.vaultAddress)],
                   ["Market script hash", d?.marketHash ? <code>{d.marketHash}</code> : <span className="text-faint">—</span>],
                   ["Market address", link(n, "address", d?.marketAddress)],
+                  ["Offer script hash", d?.offerHash ? <code>{d.offerHash}</code> : <span className="text-faint">—</span>],
+                  ["Offer address", link(n, "address", d?.offerAddress)],
                   ["Settings NFT policy", link(n, "tokenPolicy", d?.settingsPolicyId)],
                   ["Settings address", link(n, "address", d?.settingsAddress)],
                   ...Object.entries(d?.txs ?? {}).map(([step, hash]) => [`Tx · ${step}`, link(n, "transaction", hash)]),
@@ -183,7 +185,7 @@ just frontend      # builds the validators and SDK, then serves http://localhost
             </p>
             <h2>Tests</h2>
             <pre>{`just build   # Aiken validators → blueprint → SDK
-just test    # 66 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit devnet`}</pre>
+just test    # 121 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit devnet`}</pre>
           </>
         ),
       },
