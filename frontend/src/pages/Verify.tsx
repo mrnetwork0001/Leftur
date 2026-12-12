@@ -1,148 +1,284 @@
-import { useState } from "react";
-import { Badge, Button, Card } from "../components/ui";
+import { useState, type ReactNode } from "react";
+import {
+  Address,
+  Button,
+  Glass,
+  GlassHead,
+  inputCls,
+  KeyValue,
+  Notice,
+  PageHeader,
+  Pill,
+  Segmented,
+  Spinner,
+} from "../components/ui";
 import { config, explorer, type ProviderKind } from "../lib/config";
+import { useStreams } from "../lib/streams";
 import { useWallet } from "../lib/wallet";
 
-const lifecycle: [string, string][] = [
+// Every claim the landing page makes, the validator code that enforces it, the
+// Aiken tests that prove it, and the Preprod transaction that shows it.
+
+type Claim = { claim: string; where: string; tests: string[]; tx?: string };
+
+const CLAIMS: Claim[] = [
+  {
+    claim: "Each Position NFT is unique and exists only with a fully funded vault.",
+    where: "leftur_vault · mint Create",
+    tests: ["create_without_spending_seed_fails", "create_minting_two_tokens_fails", "create_underfunded_vault_fails"],
+    tx: "create",
+  },
+  {
+    claim: "Every new stream pays the 0.25% creation fee to the treasury in Settings.",
+    where: "leftur_vault · mint Create",
+    tests: ["create_with_underpaid_fee_fails", "create_with_untagged_fee_fails", "prop_create_fee_short_is_rejected"],
+    tx: "create",
+  },
+  {
+    claim: "Only the NFT holder can claim, and never more than has vested.",
+    where: "leftur_vault · spend Claim → vesting/linear",
+    tests: ["vault_claim_without_position_nft_fails", "vault_over_claim_by_one_lovelace_fails", "prop_vault_claim_one_more_than_vested_fails"],
+    tx: "claim-partial",
+  },
+  {
+    claim: "A claim cannot rewrite the schedule or merge two streams.",
+    where: "vesting/linear continuation rules",
+    tests: ["vault_continuation_with_tampered_end_time_fails", "vault_two_instances_cannot_merge_into_one_continuation"],
+    tx: "claim-partial",
+  },
+  {
+    claim: "Only the seller can cancel a listing.",
+    where: "leftur_market · spend Cancel",
+    tests: ["market_cancel_without_signature_fails", "market_cancel_by_buyer_fails"],
+    tx: "cancel",
+  },
+  {
+    claim: "A sale pays the seller and the 0.5% trade fee in the same transaction.",
+    where: "leftur_market · spend Buy",
+    tests: ["market_buy_underpaying_seller_fails", "market_buy_underpaying_fee_fails", "prop_market_buy_exact_split_succeeds"],
+    tx: "buy",
+  },
+  {
+    claim: "One payment cannot settle two listings.",
+    where: "protocol.paid_to · output tagged with the listing's out ref",
+    tests: ["market_one_payment_cannot_settle_two_listings", "market_untagged_payment_fails"],
+    tx: "buy",
+  },
+  {
+    claim: "Fees come from the authenticated Settings UTxO and never exceed 10%.",
+    where: "protocol.read · contracts-library get_settings_datum",
+    tests: ["market_buy_with_counterfeit_zero_fee_settings_fails", "market_buy_with_out_of_range_fee_setting_fails"],
+    tx: "settings",
+  },
+  {
+    claim: "The final claim empties the vault and burns the NFT.",
+    where: "leftur_vault · spend Claim + mint Burn",
+    tests: ["vault_final_claim_with_burn", "vault_final_claim_without_burn_fails"],
+    tx: "claim-final",
+  },
+  {
+    claim: "Pausing never blocks claims, cancels or recovery.",
+    where: "LefturParams.paused checked in Create and Buy only",
+    tests: ["market_cancel_is_allowed_while_paused", "create_while_paused_fails", "market_buy_while_paused_fails"],
+  },
+];
+
+const LIFECYCLE: [string, string][] = [
   ["settings", "Settings deployed (contracts-library)"],
   ["create", "Stream created · Position NFT minted"],
   ["claim-partial", "Partial claim"],
   ["list", "Listed for sale"],
-  ["cancel", "Listing cancelled by seller"],
+  ["cancel", "Listing cancelled by the seller"],
   ["relist", "Listed again"],
-  ["buy", "Bought · 0.5% fee to treasury"],
+  ["buy", "Bought · fee to treasury"],
   ["claim-final", "Final claim · NFT burned"],
 ];
 
-function Hash({ value, href }: { value?: string; href?: string }) {
-  if (!value) return <Badge tone="amber">not deployed yet</Badge>;
-  return href ? (
-    <a href={href} target="_blank" rel="noreferrer" className="break-all font-mono text-xs text-mint hover:underline">
-      {value} ↗
-    </a>
-  ) : (
-    <span className="break-all font-mono text-xs text-muted">{value}</span>
-  );
-}
-
 export function Verify() {
   const { deployment, providerSettings, setProviderSettings, live } = useWallet();
+  const { streams, params, error } = useStreams();
   const [provider, setProvider] = useState<ProviderKind>(providerSettings.provider);
   const [key, setKey] = useState(providerSettings.key);
   const [saved, setSaved] = useState(false);
   const d = deployment;
+  const txs = d?.txs ?? {};
 
-  const rows: [string, string, string | undefined, string | undefined][] = [
-    ["Position NFT policy ID", "leftur_vault · mint", d?.vaultHash, d?.vaultHash && explorer.policy(d.vaultHash)],
-    ["Vault script address", "leftur_vault · spend", d?.vaultAddress, d?.vaultAddress && explorer.address(d.vaultAddress)],
-    ["Market script hash", "leftur_market · spend", d?.marketHash, undefined],
-    ["Market script address", "leftur_market · spend", d?.marketAddress, d?.marketAddress && explorer.address(d.marketAddress)],
-    ["Settings NFT policy ID", "contracts-library settings_typed", d?.settingsPolicyId, d?.settingsPolicyId && explorer.policy(d.settingsPolicyId)],
-    ["Settings address", "contracts-library settings_typed", d?.settingsAddress, d?.settingsAddress && explorer.address(d.settingsAddress)],
+  const checks: { k: string; v: ReactNode; ok: boolean | null }[] = [
+    {
+      k: "Settings UTxO found by its NFT",
+      v: params ? "yes" : live ? (error ? "could not read" : "reading…") : "needs a provider key",
+      ok: params ? true : live && error ? false : null,
+    },
+    { k: "Trade fee", v: params ? `${params.tradeFeeBps} bps` : "—", ok: params ? params.tradeFeeBps <= 1000 : null },
+    { k: "Creation fee", v: params ? `${params.createFeeBps} bps` : "—", ok: params ? params.createFeeBps <= 1000 : null },
+    { k: "Protocol paused", v: params ? (params.paused ? "yes" : "no") : "—", ok: params ? !params.paused : null },
+    {
+      k: "Open vaults / listings",
+      v: live && streams ? `${streams.length} / ${streams.filter((s) => s.state === "listed").length}` : "—",
+      ok: live && streams ? true : null,
+    },
   ];
 
   return (
-    <div className="mx-auto max-w-page px-5 py-10">
-      <h1 className="text-3xl font-semibold tracking-tight">Preprod proof</h1>
-      <p className="mt-2 max-w-2xl text-muted">
-        Script hashes, addresses and a Cardanoscan link for every lifecycle transaction on {config.network}.
-      </p>
+    <div className="mx-auto max-w-page px-5 pt-12">
+      <PageHeader
+        label="Proof"
+        title="Every claim,"
+        accent="next to its test."
+        right={live ? <Pill tone="live" dot>reading {config.network}</Pill> : <Pill tone="demo">no provider key</Pill>}
+      >
+        What Leftur says, the validator code that enforces it, the Aiken tests that try to break it, and the{" "}
+        {config.network} transaction that shows it working.
+      </PageHeader>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+      <div className="mt-10 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <div className="space-y-6">
-          <Card className="overflow-hidden">
-            <div className="border-b border-line px-5 py-4 font-semibold">Deployed scripts</div>
-            <ul className="divide-y divide-line">
-              {rows.map(([name, kind, value, href]) => (
-                <li key={name} className="grid gap-1 px-5 py-4 sm:grid-cols-[220px_1fr] sm:gap-4">
+          <Glass className="overflow-hidden">
+            <GlassHead title="Claims" meta={`${CLAIMS.length} claims · 66 tests in on-chain/validators`} />
+            <ul className="divide-y divide-white/[0.05]">
+              {CLAIMS.map((c) => (
+                <li key={c.claim} className="grid gap-3 px-5 py-4 lg:grid-cols-[1.2fr_1fr]">
                   <div>
-                    <div className="text-sm">{name}</div>
-                    <div className="font-mono text-[11px] text-faint">{kind}</div>
+                    <div className="text-[14.5px] text-paper">{c.claim}</div>
+                    <div className="mt-1 font-mono text-[11px] text-azure">{c.where}</div>
                   </div>
-                  <div className="min-w-0 self-center">
-                    <Hash value={value} href={href} />
+                  <div className="min-w-0 space-y-1">
+                    {c.tests.map((t) => (
+                      <div key={t} className="flex items-center gap-2 font-mono text-[11px] text-dim">
+                        <span className="text-stream">✓</span>
+                        <span className="truncate" title={t}>
+                          {t}
+                        </span>
+                      </div>
+                    ))}
+                    {c.tx && (
+                      <div className="pt-1 font-mono text-[11px]">
+                        {txs[c.tx] ? (
+                          <a href={explorer.tx(txs[c.tx]!)} target="_blank" rel="noreferrer" className="text-azure hover:underline">
+                            {c.tx} tx {txs[c.tx]!.slice(0, 12)}… ↗
+                          </a>
+                        ) : (
+                          <span className="text-faint">{c.tx} tx: pending deployment</span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </li>
               ))}
             </ul>
-          </Card>
+          </Glass>
 
-          <Card className="overflow-hidden">
-            <div className="border-b border-line px-5 py-4 font-semibold">Lifecycle transactions</div>
-            <ol className="divide-y divide-line">
-              {lifecycle.map(([key, label], i) => {
-                const hash = d?.txs?.[key];
-                return (
-                  <li key={key} className="grid gap-1 px-5 py-4 sm:grid-cols-[260px_1fr] sm:gap-4">
-                    <span className="flex items-center gap-3 text-sm">
-                      <span className="font-mono text-xs text-faint">{String(i + 1).padStart(2, "0")}</span>
-                      {label}
-                    </span>
-                    <div className="min-w-0 self-center">
-                      {hash ? <Hash value={hash} href={explorer.tx(hash)} /> : <span className="text-xs text-faint">pending</span>}
-                    </div>
-                  </li>
-                );
-              })}
+          <Glass className="overflow-hidden">
+            <GlassHead title="Lifecycle on Preprod" meta="written by just smoke-preprod" />
+            <ol className="divide-y divide-white/[0.05]">
+              {LIFECYCLE.map(([k, label], i) => (
+                <li key={k} className="grid gap-1 px-5 py-3.5 sm:grid-cols-[280px_1fr] sm:gap-4">
+                  <span className="flex items-center gap-3 text-sm text-paper">
+                    <span className="num text-xs text-azure">{String(i + 1).padStart(2, "0")}</span>
+                    {label}
+                  </span>
+                  <span className="min-w-0 self-center">
+                    {txs[k] ? <Address value={txs[k]!} kind="tx" head={16} tail={8} /> : <span className="font-mono text-xs text-faint">pending</span>}
+                  </span>
+                </li>
+              ))}
             </ol>
-          </Card>
+          </Glass>
         </div>
 
-        <Card className="h-fit p-6">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Chain provider</h2>
-            {live ? <Badge tone="mint">connected</Badge> : <Badge>not set</Badge>}
-          </div>
-          <p className="mt-1 text-sm text-muted">
-            Bring your own free Blockfrost or Koios key. It is kept in this browser's local storage and only sent to
-            that provider.
-          </p>
-          <div className="mt-5 flex rounded-xl border border-line p-1 text-sm">
-            {(["blockfrost", "koios"] as ProviderKind[]).map((p) => (
-              <button
-                key={p}
-                onClick={() => setProvider(p)}
-                className={`flex-1 rounded-lg px-3 py-1.5 capitalize transition ${provider === p ? "bg-raised text-fg" : "text-muted"}`}
+        <div className="space-y-6">
+          <Glass lit className="overflow-hidden">
+            <GlassHead title="Chain provider" right={live ? <Pill tone="live">connected</Pill> : <Pill>not set</Pill>} />
+            <div className="p-5">
+              <p className="text-sm leading-relaxed text-dim">
+                Bring your own free key. It stays in this browser's local storage and is only sent to that provider.
+              </p>
+              <div className="mt-5">
+                <Segmented<ProviderKind>
+                  value={provider}
+                  onChange={setProvider}
+                  options={[
+                    ["blockfrost", "Blockfrost"],
+                    ["koios", "Koios"],
+                  ]}
+                />
+              </div>
+              <input
+                value={key}
+                onChange={(e) => {
+                  setKey(e.target.value);
+                  setSaved(false);
+                }}
+                placeholder={provider === "blockfrost" ? "preprodXXXXXXXXXXXXXXXX" : "Koios API token"}
+                className={`${inputCls} mt-3 font-mono`}
+              />
+              <Button
+                className="mt-3 w-full"
+                onClick={() => {
+                  setProviderSettings({ provider, key: key.trim() });
+                  setSaved(true);
+                }}
               >
-                {p}
-              </button>
-            ))}
-          </div>
-          <input
-            value={key}
-            onChange={(e) => {
-              setKey(e.target.value);
-              setSaved(false);
-            }}
-            placeholder={provider === "blockfrost" ? "preprodXXXXXXXXXXXXXXXX" : "Koios API token"}
-            className="mt-3 w-full rounded-xl border border-line bg-ink px-3.5 py-2.5 font-mono text-sm outline-none focus:border-mint/60"
-          />
-          <Button
-            className="mt-3 w-full"
-            onClick={() => {
-              setProviderSettings({ provider, key: key.trim() });
-              setSaved(true);
-            }}
-          >
-            {saved ? "Saved ✓" : "Save provider"}
-          </Button>
-          <p className="mt-3 text-xs text-faint">
-            Free keys:{" "}
-            <a href="https://blockfrost.io" target="_blank" rel="noreferrer" className="text-mint hover:underline">
-              blockfrost.io
-            </a>{" "}
-            (choose Preprod) or{" "}
-            <a href="https://koios.rest" target="_blank" rel="noreferrer" className="text-mint hover:underline">
-              koios.rest
-            </a>
-            .
-          </p>
-          {!d && (
-            <p className="mt-4 rounded-xl border border-amber/25 bg-amber/5 p-3 text-xs text-amber">
-              No deployment record for {config.network} yet. Run <code>just deploy-preprod</code> to create one.
-            </p>
-          )}
-        </Card>
+                {saved ? "Saved" : "Save provider"}
+              </Button>
+              <p className="mt-3 text-xs text-mute">
+                Free keys:{" "}
+                <a href="https://blockfrost.io" target="_blank" rel="noreferrer" className="text-azure hover:underline">
+                  blockfrost.io
+                </a>{" "}
+                (choose Preprod) or{" "}
+                <a href="https://koios.rest" target="_blank" rel="noreferrer" className="text-azure hover:underline">
+                  koios.rest
+                </a>
+                .
+              </p>
+            </div>
+          </Glass>
+
+          <Glass className="overflow-hidden">
+            <GlassHead title="Live checks" meta="read on page load" right={live && !params && !error ? <Spinner /> : undefined} />
+            <ul className="divide-y divide-white/[0.05]">
+              {checks.map((c) => (
+                <li key={c.k} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
+                  <span className="text-dim">{c.k}</span>
+                  <span className={`num text-[13px] ${c.ok === true ? "text-stream" : c.ok === false ? "text-refused" : "text-faint"}`}>
+                    {c.v}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {params && (
+              <div className="border-t border-white/[0.06] px-5 py-3 text-sm">
+                <span className="label">Treasury</span>
+                <div className="mt-1.5">
+                  <Address value={params.treasury} />
+                </div>
+              </div>
+            )}
+          </Glass>
+
+          <Glass className="overflow-hidden">
+            <GlassHead title="Deployed scripts" meta={config.network} />
+            {d ? (
+              <KeyValue
+                items={[
+                  { label: "Position NFT policy", value: d.vaultHash ? <Address value={d.vaultHash} kind="policy" /> : "—" },
+                  { label: "Vault address", value: d.vaultAddress ? <Address value={d.vaultAddress} /> : "—" },
+                  { label: "Market hash", value: d.marketHash ? <Address value={d.marketHash} kind="none" /> : "—" },
+                  { label: "Market address", value: d.marketAddress ? <Address value={d.marketAddress} /> : "—" },
+                  { label: "Settings policy", value: d.settingsPolicyId ? <Address value={d.settingsPolicyId} kind="policy" /> : "—" },
+                  { label: "Settings address", value: d.settingsAddress ? <Address value={d.settingsAddress} /> : "—" },
+                ]}
+              />
+            ) : (
+              <div className="p-5">
+                <Notice tone="warn">
+                  No deployment record for {config.network} yet. Run <code>just deploy-preprod</code> to create one.
+                </Notice>
+              </div>
+            )}
+          </Glass>
+        </div>
       </div>
     </div>
   );
