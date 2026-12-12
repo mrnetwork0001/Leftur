@@ -30,6 +30,8 @@ leftur/
 ├── on-chain/                   # Aiken — validators / smart-contract logic (produces the blueprint)
 ├── off-chain/                  # MeshJS — transaction building & submission
 ├── devnet/                     # Yaci DevKit — local throwaway chain
+├── frontend/                   # Vite + React dApp (Preprod)
+├── deployments/                # Deployed script hashes + tx hashes per network
 ├── blueprint/                  # CIP-57 Plutus blueprint (plutus.json lands here after on-chain build)
 ├── spec/                       # Protocol specification (plain Markdown, not executed)
 └── README.md
@@ -71,11 +73,28 @@ A local throwaway chain for development and integration tests. Its `dev` is a **
 
 `spec/` holds the protocol's specification as plain Markdown: actors, assets, validators, transactions and invariants. It is the statement of intent the code is reviewed against. **Read the relevant spec before changing a validator or transaction, and update it in the same change.** If the code and the spec disagree, flag it rather than silently picking one.
 
-## The worked example
+## The protocol: Leftur
 
-Every generated project ships the **same** worked example — a **gift card**: a one-shot minting policy that mints a unique token gated by a specific UTxO, plus a `redeem` validator that releases a locked gift when the token is burned. On- and off-chain sides share the same parameter ABI through the blueprint, which is why the project builds and its tests pass out of the box. Use it as the template for real logic; replace it, don't accrete around it. Its human-readable specification, when present, is under [`spec/`](spec/).
+The generated gift-card example has been replaced by **Leftur**, a market for
+linear vesting streams. Its specification is [`spec/leftur.md`](spec/leftur.md).
 
-This project was generated with `--contracts-library` (**beta**): the `redeem` validator also reads a Settings UTxO from the [contracts-library](https://github.com/input-output-hk/contracts-library) as a reference input and refuses to release a gift card while its `pause_protocol` flag is `True`. On-chain it uses the `input-output-hk/contracts-library-aiken` package; off-chain it drives Settings through `@contracts-library/meshjs` (`just settings-init`, `just pause`, `just unpause` in `off-chain/`). The Settings validator is **not** in `blueprint/plutus.json`: it ships precompiled in `@contracts-library/meshjs`, so don't look for it in (or add it to) the on-chain component. Another off-chain tool could read this blueprint, but it would have to compile Settings from `contracts-library-aiken` and write the Settings and gift-card transactions itself. The library is pre-release and not audited; keep the Aiken and npm package versions pinned and bump them together, and expect breaking changes between v0.x releases.
+- `on-chain/validators/leftur_vault.ak`: the Position NFT policy (`mint`)
+  and the vesting vault (`spend`), one script. Claims delegate to
+  contracts-library `vesting/linear`.
+- `on-chain/validators/leftur_market.ak`: the atomic discount-swap market.
+- Both read Leftur's parameters (pause, treasury, fee rates) from a
+  contracts-library **Settings** UTxO, authenticated by the NFT whose policy
+  and name are the validators' parameters.
+- `off-chain/src/leftur.ts`: the SDK (`LefturContract`).
+- `off-chain/src/cli.ts`: the CLI.
+- `off-chain/src/lifecycle.ts`: the end-to-end lifecycle used by both the Yaci
+  test and the Preprod smoke run.
+- `frontend/`: the Vite + React dApp. It imports the SDK through `off-chain/dist`
+  and reads `deployments/<network>.json`.
+
+The Settings validator ships precompiled in `@contracts-library/meshjs`, so it
+is not in `blueprint/plutus.json`. The library is pre-release and not audited.
+Keep the Aiken and npm package versions pinned and bump them together.
 
 ## Cardano knowledge: use cardano-dev-skills
 
