@@ -1,10 +1,8 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Certificate } from "../components/Certificate";
+import { AtomicSwap } from "../components/AtomicSwap";
 import { LogoMark, STACK, StackLogos } from "../components/StackLogos";
 import { Transcript } from "../components/Transcript";
 import { Button, Display, Glass, GlassHead, Pill, SectionHead } from "../components/ui";
-import { demoStreams, useNow } from "../lib/streams";
-import { useWallet } from "../lib/wallet";
 import { isDeployed } from "../lib/deployment";
 import { YieldCalculator } from "./landing/YieldCalculator";
 import { CountUp, ScrollVest, useReveal } from "../lib/motion";
@@ -139,9 +137,6 @@ function Section({ children, className = "", id }: { children: ReactNode; classN
 }
 
 export function Landing() {
-  const now = useNow(1000);
-  const { deployment } = useWallet();
-  const hero = demoStreams[0]!;
   const root = useRef<HTMLDivElement>(null);
   useReveal(root);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
@@ -179,11 +174,10 @@ export function Landing() {
           </div>
 
           <div className="relative mx-auto w-full max-w-[520px] animate-rise [animation-delay:150ms]">
-            <div className="absolute -inset-10 rounded-full bg-cobalt/20 blur-3xl" />
-            <Certificate view={hero} now={now} tilt policyId={deployment?.vaultHash} />
-            <p className="relative mt-6 text-sm leading-relaxed text-mute">
-              A Position NFT is the stream. Whoever holds it claims; whoever buys it earns the discount.{" "}
-              <span className="text-faint">Sample position, ticking live.</span>
+            <AtomicSwap />
+            <p className="relative mt-10 text-sm leading-relaxed text-mute">
+              One sale is one transaction: the Position NFT goes to the buyer, the ADA to the seller, 0.5% to the
+              treasury. <span className="text-faint">Enforced by leftur_market, not by this site.</span>
             </p>
           </div>
         </div>
