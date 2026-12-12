@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { explorer } from "../lib/config";
 import { signAndSubmit, useWallet } from "../lib/wallet";
+import { Spinner } from "./ui";
 
 export type TxState =
   | { kind: "idle" }
@@ -37,23 +38,27 @@ export function TxStatus({ state }: { state: TxState }) {
   if (state.kind === "idle") return null;
   if (state.kind === "busy")
     return (
-      <div className="mt-4 flex items-center gap-2 rounded-xl border border-line bg-raised px-4 py-3 text-sm text-muted">
-        <span className="h-3 w-3 animate-spin rounded-full border-2 border-mint border-t-transparent" />
-        {state.label}… check your wallet to sign.
+      <div className="mt-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-dim">
+        <Spinner />
+        {state.label}: building, then check your wallet to sign.
       </div>
     );
   if (state.kind === "done")
     return (
-      <div className="mt-4 rounded-xl border border-mint/30 bg-mint/5 px-4 py-3 text-sm text-mint">
-        {state.label} submitted.{" "}
-        <a href={explorer.tx(state.hash)} target="_blank" rel="noreferrer" className="font-mono underline">
-          {state.hash.slice(0, 16)}… ↗
-        </a>
+      <div className="mt-4 rounded-2xl border border-stream/30 bg-stream/[0.06] px-4 py-3 text-sm text-stream">
+        <div className="label !text-stream/80">submitted</div>
+        <div className="mt-1">
+          {state.label} is on its way.{" "}
+          <a href={explorer.tx(state.hash)} target="_blank" rel="noreferrer" className="font-mono underline">
+            {state.hash.slice(0, 16)}… ↗
+          </a>
+        </div>
       </div>
     );
   return (
-    <div className="mt-4 break-words rounded-xl border border-rose/30 bg-rose/5 px-4 py-3 text-sm text-rose">
-      {state.message}
+    <div className="mt-4 rounded-2xl border border-refused/30 bg-refused/[0.06] px-4 py-3 text-sm text-refused">
+      <div className="label !text-refused/80">not built</div>
+      <div className="mt-1 break-words">{state.message}</div>
     </div>
   );
 }
