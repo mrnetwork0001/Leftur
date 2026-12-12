@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { chainTime } from "leftur-off-chain";
 import { Button, Field, inputCls } from "./ui";
-import { TxStatus, useTx } from "./TxStatus";
+import { TxStatus, inFlight, useTx } from "./TxStatus";
 import type { StreamView } from "../lib/streams";
 import { claimable, fmtAmount, fmtPct, quote } from "../lib/yield";
 import { useWallet } from "../lib/wallet";
@@ -18,7 +18,7 @@ export function ClaimButton({ view, now, className = "" }: { view: StreamView; n
     <div className={className}>
       <Button
         className="w-full"
-        disabled={!view.live || c <= 0n || state.kind === "busy"}
+        disabled={!view.live || c <= 0n || inFlight(state)}
         onClick={() =>
           run(final ? "Final claim" : "Claim", async () => (await leftur!.claim(view.live!, await chainTime(provider!))).built)
         }
@@ -74,7 +74,7 @@ export function ListForm({ view, now }: { view: StreamView; now: number }) {
       <Button
         variant="secondary"
         className="mt-4 w-full"
-        disabled={!view.live || askUnits <= 0n || state.kind === "busy"}
+        disabled={!view.live || askUnits <= 0n || inFlight(state)}
         onClick={() =>
           run("Listing", async () =>
             leftur!.list({
@@ -102,7 +102,7 @@ export function CancelButton({ view }: { view: StreamView }) {
       <Button
         variant="secondary"
         className="w-full"
-        disabled={!view.listing?.live || state.kind === "busy"}
+        disabled={!view.listing?.live || inFlight(state)}
         onClick={() => run("Cancel", () => leftur!.cancel(view.listing!.live!))}
       >
         Cancel the listing
