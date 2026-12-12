@@ -1,0 +1,71 @@
+import { existsSync } from "node:fs";
+
+import { config as loadDotenv } from "dotenv";
+import { MeshWallet, YaciProvider } from "@meshsdk/core";
+import { describe, expect, it } from "vitest";
+
+import { hasBundledBlueprint } from "./leftur.js";
+import { runLifecycle } from "./lifecycle.js";
+import { resolveNetwork } from "./node.js";
+
+// End-to-end test of the whole Leftur lifecycle on a local Yaci DevKit devnet:
+//
+//   Settings → create stream → partial claim → list → cancel → relist
+//   → buy (0.5% fee to treasury) → final claim & burn
+//
+// Runs only when a devnet is up (INDEXER_URL, set by the devnet's `just test`)
+// and the blueprint is bundled; otherwise it skips so `just test` stays green.
+
+for (const path of ["../.env", ".env.local", ".env"]) {
+  if (existsSync(path)) loadDotenv({ path, override: false });
+}
+const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
+const adminUrl = (process.env.YACI_ADMIN_URL ?? "http://localhost:10000").trim();
+const canRun = indexerUrl !== "" && hasBundledBlueprint();
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+(canRun ? describe : describe.skip)("Leftur lifecycle on a Yaci devnet", () => {
+  it("creates, claims, lists, cancels, sells with a protocol fee, and closes a stream", async () => {
+    const provider = new YaciProvider(indexerUrl, adminUrl);
+    const brewed = MeshWallet.brew();
+    const words = Array.isArray(brewed) ? brewed : String(brewed).split(" ");
+    const operator = new MeshWallet({ networkId: 0, fetcher: provider, submitter: provider, key: { type: "mnemonic", words } });
+    await operator.init();
+    const address = await operator.getChangeAddress();
+    await provider.addressTopup(address, "10");
+    await provider.addressTopup(address, "10000");
+    for (let i = 0; i < 60 && (await provider.fetchAddressUTxOs(address)).length < 2; i++) await wait(1000);
+
+    const network = await resolveNetwork(
+      { network: "preprod", networkId: 0, provider: { kind: "yaci", url: indexerUrl, adminUrl }, mnemonic: words },
+      provider,
+    );
+
+    const r = await runLifecycle({
+      provider,
+      network,
+      networkId: 0,
+      operator,
+      streamLovelace: 100_000_000n,
+      durationMs: 90_000,
+      fundLovelace: 150_000_000n,
+      log: console.log,
+    });
+
+    for (const step of ["settings", "create", "claim-partial", "list", "cancel", "relist", "buy", "claim-final"]) {
+      expect(r.txs[step], step).toMatch(/^[0-9a-f]{64}$/);
+    }
+
+    // The protocol fee landed at the treasury, tagged with the listing it settled.
+    const buyOutputs = await provider.fetchUTxOs(r.txs.buy!);
+    const feeOut = buyOutputs.find((u) => u.output.address === r.treasury && u.output.plutusData);
+    expect(feeOut, "treasury fee output").toBeDefined();
+    expect(BigInt(feeOut!.output.amount.find((a) => a.unit === "lovelace")!.quantity)).toBeGreaterThanOrEqual(r.fee);
+
+    // The stream is closed: no vault UTxO left and the Position NFT is burned.
+    expect(await r.leftur.findStream(r.position)).toBeUndefined();
+    const buyerUtxos = await provider.fetchAddressUTxOs(r.buyer);
+    expect(buyerUtxos.some((u) => u.output.amount.some((a) => a.unit.endsWith(r.position)))).toBe(false);
+  }, 900_000);
+});
