@@ -106,8 +106,9 @@ transaction by hand.
 
 Leftur is deployed on **Preprod** (required) and on **Mainnet**. On each, a
 full lifecycle ran end to end: create, partial claim, list, cancel, relist,
-buy with the 0.5 % fee to the treasury, final claim with the Position NFT
-burned, and the helper wallets swept back. `just deploy-<network>` and
+buy with the 0.5 % fee to the treasury, a two-stream batch in one transaction,
+a split, an accepted offer, a withdrawn offer, final claims with every Position
+NFT burned, and the helper wallets swept back. `just deploy-<network>` and
 `just smoke-<network>` write these files, and the app's **Proof** page
 (`/verify`) reads them.
 
