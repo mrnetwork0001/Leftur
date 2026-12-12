@@ -329,6 +329,7 @@ async function seed() {
     await built.sign();
     await built.submit();
     await waitForTx(provider, built.txHash, address);
+    await new Promise((r) => setTimeout(r, 20_000));
     txs[step] = built.txHash;
     console.log(`  ✓ ${step.padEnd(16)} ${built.txHash}`);
   };
@@ -482,6 +483,7 @@ async function smoke(minutes = "12") {
     durationMs: Number(minutes) * 60_000,
     fundLovelace: sizes.fund,
     wallets,
+    settleMs: env.provider.kind === "yaci" ? 0 : 20_000,
     returnFunds: true,
     log: console.log,
     onStep: (step, hash) => {

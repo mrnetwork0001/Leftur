@@ -43,6 +43,11 @@ export type LifecycleOptions = {
    * never stored. Pass saved ones on a paid network so funds stay recoverable.
    */
   wallets?: { contributor: string[]; buyer: string[] };
+  /**
+   * Pause after each confirmed step (ms). Public providers answer from several
+   * nodes, and one may still serve the UTxOs the last transaction spent.
+   */
+  settleMs?: number;
   /** Send whatever the contributor and buyer wallets hold back to the operator at the end. */
   returnFunds?: boolean;
   log?: (msg: string) => void;
@@ -111,6 +116,7 @@ export async function runLifecycle(o: LifecycleOptions): Promise<LifecycleResult
       throw new Error(`${step} was rejected: ${describeError(e)}`);
     }
     await waitForTx(o.provider, built.txHash, address);
+    if (o.settleMs) await new Promise((r) => setTimeout(r, o.settleMs));
     txs[step] = built.txHash;
     o.onStep?.(step, built.txHash);
     log(`  ✓ ${step.padEnd(14)} ${built.txHash}`);
