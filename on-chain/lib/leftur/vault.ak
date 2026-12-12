@@ -16,8 +16,12 @@ use aiken/collection/list
 use aiken/interval.{Finite}
 use cardano/address.{Credential, Script}
 use cardano/assets.{AssetName, PolicyId}
-use cardano/transaction.{Input, OutputReference, Transaction, find_input}
+use cardano/transaction.{
+  InlineDatum, Input, Output, OutputReference, Transaction, find_input,
+}
 use contracts_library/vesting/linear
+use contracts_library/vesting/types.{VestedAsset, VestingDatum} as vesting_types
+use leftur/position_nft
 use leftur/types.{PositionDatum}
 
 /// Does any input carry the Position NFT `(policy, name)`? An input is spent
@@ -71,4 +75,102 @@ pub fn validate_claim(
 /// whatever is left unclaimed. Delegated to the library unmodified.
 pub fn validate_recover(datum: PositionDatum, tx: Transaction) -> Bool {
   linear.validate_cancel(datum.vesting, tx)
+}
+
+/// Validate splitting the stream in the vault UTxO `own_ref` into two streams.
+///
+/// - The Position NFT is burned (so its holder is spending it) and one new NFT
+///   is minted for each part, named `derived_name(own_ref, 0 | 1)`. A position
+///   name therefore stands for one schedule and one total for ever: an NFT
+///   bought or bid on cannot be shrunk by splitting.
+/// - Both parts are vault outputs at the input's full address, with the same
+///   beneficiary, locker and schedule, and each names its own NFT.
+/// - For every scheduled asset the two totals are positive and add up to the
+///   original total, and the locked quantity is shared in proportion to the
+///   totals: the first part keeps at least `floor(locked * total_1 / total)`
+///   and the second at least the rest. Nothing leaves the vault in a split.
+/// - Neither output carries other tokens or a reference script.
+///
+/// Splitting moves no value out and changes no schedule, so it is never paused
+/// and charges no fee.
+pub fn validate_split(
+  own_policy: PolicyId,
+  datum: PositionDatum,
+  own_ref: OutputReference,
+  first_out_ix: Int,
+  second_out_ix: Int,
+  tx: Transaction,
+) -> Bool {
+  expect Some(own_input) = find_input(tx.inputs, own_ref)
+  let v = datum.vesting
+  expect v.beneficiary == Script(own_policy)
+
+  let first_name = position_nft.derived_name(own_ref, 0)
+  let second_name = position_nft.derived_name(own_ref, 1)
+  expect assets.quantity_of(tx.mint, own_policy, datum.position) == -1
+  expect assets.quantity_of(tx.mint, own_policy, first_name) == 1
+  expect assets.quantity_of(tx.mint, own_policy, second_name) == 1
+
+  expect first_out_ix != second_out_ix
+  expect Some(first) = list.at(tx.outputs, first_out_ix)
+  expect Some(second) = list.at(tx.outputs, second_out_ix)
+  let first_bundle = split_part(own_input.output, v, first, first_name)
+  let second_bundle = split_part(own_input.output, v, second, second_name)
+
+  shares_ok(v.vesting, first_bundle, second_bundle, own_input.output, first, second)
+}
+
+/// One part of a split: a vault output at the input's address whose datum
+/// names `name` and repeats the schedule. Returns the part's bundle.
+fn split_part(
+  source: Output,
+  v: VestingDatum,
+  part: Output,
+  name: AssetName,
+) -> List<VestedAsset> {
+  expect part.address == source.address
+  expect part.reference_script == None
+  expect InlineDatum(raw) = part.datum
+  expect d: PositionDatum = raw
+  expect d.position == name
+  let p = d.vesting
+  expect p.beneficiary == v.beneficiary
+  expect p.locker == v.locker
+  expect p.start_time == v.start_time
+  expect p.end_time == v.end_time
+  expect p.recovery_time == v.recovery_time
+  expect position_nft.only_bundle_assets(part, p.vesting)
+  p.vesting
+}
+
+/// Asset by asset: same asset in all three bundles, positive totals that add
+/// up, and the locked quantity shared in proportion.
+fn shares_ok(
+  whole: List<VestedAsset>,
+  first: List<VestedAsset>,
+  second: List<VestedAsset>,
+  source: Output,
+  first_out: Output,
+  second_out: Output,
+) -> Bool {
+  when (whole, first, second) is {
+    ([], [], []) -> True
+    ([w, ..ws], [a, ..a_rest], [b, ..b_rest]) -> {
+      let locked = assets.quantity_of(source.value, w.policy, w.name)
+      let first_share = locked * a.total / w.total
+      and {
+        a.policy == w.policy,
+        a.name == w.name,
+        b.policy == w.policy,
+        b.name == w.name,
+        a.total > 0,
+        b.total > 0,
+        a.total + b.total == w.total,
+        assets.quantity_of(first_out.value, w.policy, w.name) >= first_share,
+        assets.quantity_of(second_out.value, w.policy, w.name) >= locked - first_share,
+        shares_ok(ws, a_rest, b_rest, source, first_out, second_out),
+      }
+    }
+    _ -> False
+  }
 }

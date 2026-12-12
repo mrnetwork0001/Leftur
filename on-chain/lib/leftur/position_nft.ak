@@ -7,14 +7,18 @@
 
 use aiken/collection/dict
 use aiken/collection/list
+use aiken/collection/pairs
+use aiken/crypto
 use aiken/primitive/bytearray
 use cardano/address.{Script}
 use cardano/assets.{AssetName, PolicyId}
-use cardano/transaction.{InlineDatum, Output, OutputReference, Transaction}
+use cardano/transaction.{
+  InlineDatum, Output, OutputReference, Spend, Transaction,
+}
 use contracts_library/vesting/linear
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
 use leftur/protocol
-use leftur/types.{LefturParams, PositionDatum}
+use leftur/types.{LefturParams, PositionDatum, SplitPosition, VaultAction}
 
 /// The Position NFT's asset name for a stream seeded by `seed`: the output
 /// index as one byte, then the first 31 bytes of the seed's transaction id.
@@ -55,6 +59,17 @@ pub fn validate_create(
 
   // 3.
   expect Some(vault) = list.at(outputs, vault_out_ix)
+  let v = new_vault(own_policy, vault, name).vesting
+
+  // 4.
+  creation_fee_paid(params, v.vesting, seed, outputs)
+}
+
+/// A new vault output for the Position NFT `name`: at this script, with an
+/// inline `PositionDatum` naming that NFT, a well-formed schedule and bundle,
+/// the vault itself as beneficiary, holding every scheduled asset in full and
+/// nothing else (in particular not the NFT), and no reference script.
+pub fn new_vault(own_policy: PolicyId, vault: Output, name: AssetName) -> PositionDatum {
   expect vault.address.payment_credential == Script(own_policy)
   expect InlineDatum(raw) = vault.datum
   expect datum: PositionDatum = raw
@@ -74,9 +89,119 @@ pub fn validate_create(
       },
     )
   expect only_bundle_assets(vault, v.vesting)
+  datum
+}
+
+/// The name of the `index`-th Position NFT derived from `ref`: the Blake2b-256
+/// hash of the reference's transaction id, its output index (two bytes) and
+/// `index` (one byte). `ref` is spent by the minting transaction, which can
+/// happen only once, so derived names are unique for ever; a hash cannot
+/// collide with a `position_name`, which is a prefix of a transaction id.
+pub fn derived_name(ref: OutputReference, index: Int) -> AssetName {
+  expect index >= 0 && index < 256
+  ref.transaction_id
+    |> bytearray.concat(bytearray.from_int_big_endian(ref.output_index, 2))
+    |> bytearray.concat(bytearray.from_int_big_endian(index, 1))
+    |> crypto.blake2b_256
+}
+
+/// The most streams one `CreateMany` may open.
+pub const max_batch = 40
+
+/// Validate opening several streams at once (a payroll run):
+///
+/// 1. the protocol is not paused;
+/// 2. `seed` is spent, and the tokens minted under this policy are exactly
+///    one `derived_name(seed, i)` for each stream `i`;
+/// 3. output `vault_out_ixs[i]` is a `new_vault` for stream `i`'s NFT;
+/// 4. for every asset, the treasury receives, in outputs tagged with `seed`,
+///    the sum of the creation fees of all streams in that asset.
+pub fn validate_create_many(
+  params: LefturParams,
+  own_policy: PolicyId,
+  seed: OutputReference,
+  vault_out_ixs: List<Int>,
+  tx: Transaction,
+) -> Bool {
+  let Transaction { inputs, outputs, mint, .. } = tx
+
+  // 1.
+  expect !params.paused
+
+  // 2.
+  expect list.any(inputs, fn(input) { input.output_reference == seed })
+  let count = list.length(vault_out_ixs)
+  expect count >= 1 && count <= max_batch
+  let minted = mint |> assets.tokens(own_policy) |> dict.to_pairs
+  expect list.length(minted) == count
+
+  // 3. Each stream's datum names its own NFT, so no output can back two.
+  let bundles =
+    list.indexed_map(
+      vault_out_ixs,
+      fn(i, out_ix) {
+        let name = derived_name(seed, i)
+        expect assets.quantity_of(mint, own_policy, name) == 1
+        expect Some(vault) = list.at(outputs, out_ix)
+        new_vault(own_policy, vault, name).vesting.vesting
+      },
+    )
 
   // 4.
-  creation_fee_paid(params, v.vesting, seed, outputs)
+  let all_assets = list.flat_map(bundles, fn(b) { b })
+  let tag = InlineDatum(seed)
+  list.all(
+    all_assets,
+    fn(asset) {
+      let owed =
+        list.foldl(
+          all_assets,
+          0,
+          fn(other, sum) {
+            if other.policy == asset.policy && other.name == asset.name {
+              sum + protocol.fee_of(other.total, params.create_fee_bps)
+            } else {
+              sum
+            }
+          },
+        )
+      owed == 0 || protocol.paid_to(
+        outputs,
+        params.treasury,
+        tag,
+        asset.policy,
+        asset.name,
+      ) >= owed
+    },
+  )
+}
+
+/// Validate the mint side of a split: the vault UTxO `vault_ref` is spent with
+/// `SplitPosition` (which checks the two new vaults), its Position NFT is
+/// burned, and exactly the two derived NFTs are minted.
+pub fn validate_split_mint(
+  own_policy: PolicyId,
+  vault_ref: OutputReference,
+  tx: Transaction,
+) -> Bool {
+  expect Some(vault_input) =
+    list.find(tx.inputs, fn(input) { input.output_reference == vault_ref })
+  expect vault_input.output.address.payment_credential == Script(own_policy)
+  expect InlineDatum(raw) = vault_input.output.datum
+  expect datum: PositionDatum = raw
+
+  // The vault must be running its split rules, not a claim or a recovery.
+  expect Some(redeemer) = pairs.get_first(tx.redeemers, Spend(vault_ref))
+  expect action: VaultAction = redeemer
+  expect SplitPosition { .. } = action
+
+  let minted = tx.mint |> assets.tokens(own_policy) |> dict.to_pairs
+  and {
+    list.length(minted) == 3,
+    assets.quantity_of(tx.mint, own_policy, datum.position) == -1,
+    assets.quantity_of(tx.mint, own_policy, derived_name(vault_ref, 0)) == 1,
+    assets.quantity_of(tx.mint, own_policy, derived_name(vault_ref, 1)) == 1,
+  }
 }
 
 /// Burning is always allowed for whoever holds the NFTs (the ledger requires
@@ -87,7 +212,7 @@ pub fn validate_burn(own_policy: PolicyId, tx: Transaction) -> Bool {
 }
 
 /// The vault holds ada and the scheduled assets only.
-fn only_bundle_assets(vault: Output, bundle: List<VestedAsset>) -> Bool {
+pub fn only_bundle_assets(vault: Output, bundle: List<VestedAsset>) -> Bool {
   list.all(
     assets.flatten(vault.value),
     fn(entry) {

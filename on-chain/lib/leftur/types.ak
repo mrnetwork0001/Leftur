@@ -52,6 +52,28 @@ pub type PositionAction {
   Create { seed: OutputReference, vault_out_ix: Int }
   /// Burn one or more Position NFTs.
   Burn
+  /// Open several streams in one transaction (a payroll run). `seed` is spent;
+  /// stream `i` gets the NFT `derived_name(seed, i)` and the vault output at
+  /// `vault_out_ixs[i]`.
+  CreateMany { seed: OutputReference, vault_out_ixs: List<Int> }
+  /// Split the stream held in the vault UTxO `vault_ref` in two: burns its
+  /// Position NFT and mints one for each part. The vault's `SplitPosition`
+  /// spend carries the rules.
+  MintSplit { vault_ref: OutputReference }
+}
+
+/// Redeemer of the vault's `spend` handler. `ClaimVested` and
+/// `RecoverRemainder` have the constructor indices of contracts-library's
+/// `VestingRedeemer` (`Claim`, `Cancel`) and are handed to it unmodified.
+pub type VaultAction {
+  /// The Position NFT holder takes what has vested.
+  ClaimVested
+  /// After the recovery time, the stream's creator takes what is left.
+  RecoverRemainder
+  /// The Position NFT holder splits the stream into two streams with the same
+  /// schedule, whose totals add up to the original's. `first_out_ix` and
+  /// `second_out_ix` are the indices of the two new vault outputs.
+  SplitPosition { first_out_ix: Int, second_out_ix: Int }
 }
 
 // ---------------------------------------------------------------------------
@@ -76,4 +98,33 @@ pub type ListingDatum {
 pub type MarketAction {
   Buy
   Cancel
+}
+
+// ---------------------------------------------------------------------------
+// Offers
+// ---------------------------------------------------------------------------
+
+/// Datum of an offer UTxO, which holds the funds a bidder offers for one
+/// Position NFT.
+pub type OfferDatum {
+  /// The Position NFT wanted: the vault's policy id and the position's name.
+  position_policy: PolicyId,
+  position: AssetName,
+  /// Who receives the Position NFT; its payment key may withdraw the offer.
+  bidder: Address,
+  /// What is offered. `("", "")` is ADA (lovelace).
+  offer_policy: PolicyId,
+  offer_name: AssetName,
+  offer_amount: Int,
+  /// Optional POSIX-ms deadline after which the offer can no longer be accepted.
+  expiry: Option<Int>,
+}
+
+/// Redeemer of the offer validator.
+pub type OfferAction {
+  /// The Position NFT's holder takes the offer: the NFT goes to the bidder,
+  /// the trade fee to the treasury, the rest to whoever accepts.
+  Accept
+  /// The bidder takes the funds back.
+  Withdraw
 }
