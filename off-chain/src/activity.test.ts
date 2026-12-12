@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { type IFetcher, mOutputReference, pubKeyAddress, serializeAddressObj, serializeData, type UTxO } from "@meshsdk/core";
 
-import { decodeOutputReference, readActivity, totalsOf } from "./activity.js";
+import { classifyActivity, decodeOutputReference, readActivity, type ScannedTx, shareFee, totalsOf } from "./activity.js";
 import {
+  derivedName,
   type LefturContract,
   listingDatumData,
+  offerDatumData,
   positionDatumData,
   positionName,
 } from "./leftur.js";
@@ -180,8 +182,8 @@ describe("readActivity", () => {
     const { fetcher, contract } = fake(true);
     const { totals, events } = await readActivity(contract, fetcher);
     expect(totals).toEqual([
-      { unit: "lovelace", created: 1_000_000_000n, traded: 57_375_000n, createFees: 2_500_000n, tradeFees: 286_875n, received: 4_000_000n, creates: 1, sales: 1 },
-      { unit: TOKEN, created: 40_300n, traded: 10_000n, createFees: 100n, tradeFees: 50n, received: 150n, creates: 2, sales: 1 },
+      { unit: "lovelace", created: 1_000_000_000n, traded: 57_375_000n, createFees: 2_500_000n, tradeFees: 286_875n, received: 4_000_000n, creates: 1, sales: 1, offers: 0 },
+      { unit: TOKEN, created: 40_300n, traded: 10_000n, createFees: 100n, tradeFees: 50n, received: 150n, creates: 2, sales: 1, offers: 0 },
     ]);
     expect(totalsOf(events)).toEqual(totals);
     expect(totalsOf([])).toEqual([]);
@@ -205,5 +207,370 @@ describe("readActivity", () => {
     const second = await readActivity(contract, fetcher, { cache });
     expect(calls.utxos).toHaveLength(11);
     expect(second.events).toEqual(first.events);
+  });
+});
+
+// ---- batches, splits, offers, a treasury that sells --------------------------
+
+const OFFER = "addr_test1wpgexmeunzsykesf42d4eqet5yvzeap6trjnflxqtkcf66g0kjnpd";
+const BIDDER = serializeAddressObj(pubKeyAddress("bb".repeat(28)), 0);
+const PARAMS = { paused: false, treasury: TREASURY, tradeFeeBps: 50, createFeeBps: 25 };
+
+const named = (name: string, unit: string, total: bigint) =>
+  cbor(
+    positionDatumData({
+      position: name,
+      beneficiaryScript: POLICY,
+      lockerKeyHash: "cc".repeat(28),
+      bundle: [{ unit, total }],
+      start: 1_000,
+      end: 2_000,
+      recovery: 3_000,
+    }),
+  );
+const nftOf = (name: string) => ({ [POLICY + name]: 1n, lovelace: 1_200_000n });
+const offerDatum = (name: string, offerUnit: string, offerAmount: bigint) =>
+  cbor(offerDatumData({ positionPolicy: POLICY, position: name, bidder: BIDDER, offerUnit, offerAmount, expiry: null }));
+
+/** Scanned transactions from `[n, outputs]` pairs, newest first as a provider lists them. */
+const scannedTxs = (txs: [number, Out[]][]): ScannedTx[] =>
+  txs
+    .map(([n, outs]) => ({
+      hash: tx(n),
+      slot: 2_000 + n,
+      time: null,
+      outputs: outs.map((o, index) => ({
+        index,
+        address: o.address,
+        amount: Object.entries(o.value).map(([unit, q]) => ({ unit, quantity: q.toString() })),
+        ...(o.datum ? { datum: o.datum } : {}),
+      })),
+    }))
+    .reverse();
+
+const classify = (v: [number, Out[]][], m: [number, Out[]][] = [], o: [number, Out[]][] = [], params = PARAMS) =>
+  classifyActivity({
+    vaultTxs: scannedTxs(v),
+    marketTxs: scannedTxs(m),
+    offerTxs: scannedTxs(o),
+    vaultAddress: VAULT,
+    marketAddress: MARKET,
+    offerAddress: OFFER,
+    positionPolicy: POLICY,
+    params,
+  });
+
+describe("batch creates", () => {
+  const S = seed(0x51);
+  const name = (i: number) => derivedName(S, i);
+
+  it("reports each stream of a batch once, and shares the one fee output without counting it twice", () => {
+    // 1,000 + 2,000 + 400 ADA at 0.25%: 2.5 + 5 + 1 = 8.5 ADA, paid as one output tagged with the seed.
+    const events = classify([
+      [
+        1,
+        [
+          { address: VAULT, value: { lovelace: 1_000_000_000n }, datum: named(name(0), "lovelace", 1_000_000_000n) },
+          { address: SELLER, value: nftOf(name(0)) },
+          { address: VAULT, value: { lovelace: 2_000_000_000n }, datum: named(name(1), "lovelace", 2_000_000_000n) },
+          { address: BUYER, value: nftOf(name(1)) },
+          { address: VAULT, value: { lovelace: 400_000_000n }, datum: named(name(2), "lovelace", 400_000_000n) },
+          { address: BUYER, value: nftOf(name(2)) },
+          { address: TREASURY, value: { lovelace: 8_500_000n }, datum: refDatum(S) },
+        ],
+      ],
+    ]);
+    expect(events.map((e) => [e.kind, e.position, e.amount, e.fee, e.received, e.batch])).toEqual([
+      ["create", name(0), 1_000_000_000n, 2_500_000n, 2_500_000n, { index: 0, size: 3 }],
+      ["create", name(1), 2_000_000_000n, 5_000_000n, 5_000_000n, { index: 1, size: 3 }],
+      ["create", name(2), 400_000_000n, 1_000_000n, 1_000_000n, { index: 2, size: 3 }],
+    ]);
+    expect(events.every((e) => !e.feeFromRate)).toBe(true);
+    expect(totalsOf(events)).toEqual([
+      { unit: "lovelace", created: 3_400_000_000n, traded: 0n, createFees: 8_500_000n, tradeFees: 0n, received: 8_500_000n, creates: 3, sales: 0, offers: 0 },
+    ]);
+  });
+
+  it("a small batch whose summed ada fee was topped up to the minimum output", () => {
+    // 100 + 60 + 40 ADA: 0.25 + 0.15 + 0.1 = 0.5 ADA owed, 1.5 ADA paid.
+    const events = classify([
+      [
+        1,
+        [
+          { address: VAULT, value: { lovelace: 100_000_000n }, datum: named(name(0), "lovelace", 100_000_000n) },
+          { address: VAULT, value: { lovelace: 60_000_000n }, datum: named(name(1), "lovelace", 60_000_000n) },
+          { address: VAULT, value: { lovelace: 40_000_000n }, datum: named(name(2), "lovelace", 40_000_000n) },
+          { address: TREASURY, value: { lovelace: 1_500_000n }, datum: refDatum(S) },
+        ],
+      ],
+    ]);
+    expect(events.map((e) => [e.fee, e.received, e.feeFromRate])).toEqual([
+      [250_000n, 1_250_000n, true],
+      [150_000n, 150_000n, true],
+      [100_000n, 100_000n, true],
+    ]);
+    const [t] = totalsOf(events);
+    expect(t).toMatchObject({ createFees: 500_000n, received: 1_500_000n, creates: 3 });
+  });
+
+  it("a batch in two assets: one fee output per asset, each shared among its own streams", () => {
+    const events = classify([
+      [
+        1,
+        [
+          { address: VAULT, value: { lovelace: 800_000_000n }, datum: named(name(0), "lovelace", 800_000_000n) },
+          { address: VAULT, value: { lovelace: 2_000_000n, [TOKEN]: 40_000n }, datum: named(name(1), TOKEN, 40_000n) },
+          { address: VAULT, value: { lovelace: 2_000_000n, [TOKEN]: 20_000n }, datum: named(name(2), TOKEN, 20_000n) },
+          { address: TREASURY, value: { lovelace: 2_000_000n }, datum: refDatum(S) },
+          // The ada beside the tokens is that output's ledger minimum, not an ada fee.
+          { address: TREASURY, value: { lovelace: 1_200_000n, [TOKEN]: 150n }, datum: refDatum(S) },
+        ],
+      ],
+    ]);
+    expect(events.map((e) => [e.unit, e.fee, e.received, e.batch?.index])).toEqual([
+      ["lovelace", 2_000_000n, 2_000_000n, 0],
+      [TOKEN, 100n, 100n, 1],
+      [TOKEN, 50n, 50n, 2],
+    ]);
+  });
+
+  it("shares a fee paid at another rate in proportion, still adding up to the output", () => {
+    // Paid at 0.5% (5 + 2.5 + 0.000001 rounding case), read back when the rate is 0.25%.
+    const shares = shareFee("lovelace", [1_000_000_000n, 500_000_000n, 333n], 7_500_001n, 25);
+    expect(shares.map((s) => s.fee).reduce((a, b) => a + b, 0n)).toBe(7_500_001n);
+    expect(shares.map((s) => s.received).reduce((a, b) => a + b, 0n)).toBe(7_500_001n);
+    expect(shares.every((s) => !s.feeFromRate)).toBe(true);
+    expect(shareFee(TOKEN, [300n], 0n, 25)).toEqual([{ fee: 0n, received: 0n, feeFromRate: false }]);
+  });
+});
+
+describe("splits", () => {
+  const A1 = seed(0x61);
+  const whole = positionName(A1);
+  const part = (i: number) => derivedName({ txHash: tx(1), outputIndex: 0 }, i);
+  const createTx: [number, Out[]] = [
+    1,
+    [
+      { address: VAULT, value: { lovelace: 1_000_000_000n }, datum: named(whole, "lovelace", 1_000_000_000n) },
+      { address: SELLER, value: nftOf(whole) },
+      { address: TREASURY, value: { lovelace: 2_500_000n }, datum: refDatum(A1) },
+    ],
+  ];
+  // Nothing was claimed yet, so both parts are fully funded: the case that looks most like two creates.
+  const splitTx: [number, Out[]] = [
+    2,
+    [
+      { address: VAULT, value: { lovelace: 300_000_000n }, datum: named(part(0), "lovelace", 300_000_000n) },
+      { address: VAULT, value: { lovelace: 700_000_000n }, datum: named(part(1), "lovelace", 700_000_000n) },
+      { address: SELLER, value: { ...nftOf(part(0)), ...nftOf(part(1)) } },
+    ],
+  ];
+
+  it("a split of an unclaimed stream is not two creates", () => {
+    const events = classify([createTx, splitTx]);
+    expect(events.map((e) => [e.kind, e.txHash, e.position])).toEqual([["create", tx(1), whole]]);
+    expect(totalsOf(events)[0]).toMatchObject({ created: 1_000_000_000n, createFees: 2_500_000n, received: 2_500_000n, creates: 1 });
+  });
+
+  it("nor is a split of a split, or a later claim from a part", () => {
+    const deeper = (i: number) => derivedName({ txHash: tx(2), outputIndex: 1 }, i);
+    const events = classify([
+      createTx,
+      splitTx,
+      [
+        3,
+        [
+          { address: VAULT, value: { lovelace: 200_000_000n }, datum: named(deeper(0), "lovelace", 200_000_000n) },
+          { address: VAULT, value: { lovelace: 500_000_000n }, datum: named(deeper(1), "lovelace", 500_000_000n) },
+        ],
+      ],
+      [4, [{ address: VAULT, value: { lovelace: 300_000_000n }, datum: named(part(0), "lovelace", 300_000_000n) }]],
+    ]);
+    expect(events.map((e) => e.txHash)).toEqual([tx(1)]);
+  });
+
+  it("a fee-free create is still a create (zero rate)", () => {
+    const free = positionName(seed(0x62));
+    const events = classify(
+      [[5, [{ address: VAULT, value: { lovelace: 50_000_000n }, datum: named(free, "lovelace", 50_000_000n) }]]],
+      [],
+      [],
+      { ...PARAMS, createFeeBps: 0 },
+    );
+    expect(events).toMatchObject([{ kind: "create", position: free, fee: 0n, received: 0n }]);
+  });
+});
+
+describe("offers", () => {
+  const P = positionName(seed(0x71));
+  const offerRef = { txHash: tx(1), outputIndex: 0 };
+  const make = (amount: bigint, unit = "lovelace"): [number, Out[]] => [
+    1,
+    [
+      {
+        address: OFFER,
+        value: unit === "lovelace" ? { lovelace: amount } : { lovelace: 2_000_000n, [unit]: amount },
+        datum: offerDatum(P, unit, amount),
+      },
+    ],
+  ];
+
+  it("an accepted offer is an offer event with the fee from the tagged treasury output", () => {
+    // 900 ADA at 0.5%: 4.5 ADA.
+    const events = classify(
+      [],
+      [],
+      [
+        make(900_000_000n),
+        [
+          2,
+          [
+            { address: BIDDER, value: nftOf(P), datum: refDatum(offerRef) },
+            { address: TREASURY, value: { lovelace: 4_500_000n }, datum: refDatum(offerRef) },
+            { address: SELLER, value: { lovelace: 895_500_000n } },
+          ],
+        ],
+      ],
+    );
+    expect(events).toEqual([
+      { kind: "offer", txHash: tx(2), slot: 2_002, time: null, position: P, unit: "lovelace", amount: 900_000_000n, fee: 4_500_000n, received: 4_500_000n, feeFromRate: false },
+    ]);
+    expect(totalsOf(events)).toEqual([
+      { unit: "lovelace", created: 0n, traded: 900_000_000n, createFees: 0n, tradeFees: 4_500_000n, received: 4_500_000n, creates: 0, sales: 0, offers: 1 },
+    ]);
+  });
+
+  it("a small ada offer: the fee output sits at the minimum, the fee comes from the rate", () => {
+    // 50 ADA at 0.5% is 0.25 ADA, paid as 1.5 ADA. The seller's proceeds are untagged, so nothing pins it.
+    const events = classify(
+      [],
+      [],
+      [
+        make(50_000_000n),
+        [
+          2,
+          [
+            { address: BIDDER, value: nftOf(P), datum: refDatum(offerRef) },
+            { address: TREASURY, value: { lovelace: 1_500_000n }, datum: refDatum(offerRef) },
+          ],
+        ],
+      ],
+    );
+    expect(events).toMatchObject([{ kind: "offer", amount: 50_000_000n, fee: 250_000n, received: 1_500_000n, feeFromRate: true }]);
+  });
+
+  it("an offer in a token pays its fee in that token", () => {
+    const events = classify(
+      [],
+      [],
+      [
+        make(10_000n, TOKEN),
+        [
+          2,
+          [
+            { address: BIDDER, value: nftOf(P), datum: refDatum(offerRef) },
+            { address: TREASURY, value: { lovelace: 1_200_000n, [TOKEN]: 50n }, datum: refDatum(offerRef) },
+          ],
+        ],
+      ],
+    );
+    expect(events).toMatchObject([{ kind: "offer", unit: TOKEN, amount: 10_000n, fee: 50n, received: 50n, feeFromRate: false }]);
+  });
+
+  it("making and withdrawing an offer is not an event", () => {
+    const events = classify([], [], [make(900_000_000n), [2, [{ address: BIDDER, value: { lovelace: 899_700_000n } }]]]);
+    expect(events).toEqual([]);
+  });
+
+  it("tagged outputs that do not hand the NFT to the bidder are not an acceptance", () => {
+    const events = classify(
+      [],
+      [],
+      [
+        make(900_000_000n),
+        [
+          2,
+          [
+            { address: SELLER, value: nftOf(P), datum: refDatum(offerRef) },
+            { address: TREASURY, value: { lovelace: 4_500_000n }, datum: refDatum(offerRef) },
+          ],
+        ],
+      ],
+    );
+    expect(events).toEqual([]);
+  });
+
+  it("without the offer address nothing is read as an offer", () => {
+    const events = classifyActivity({
+      vaultTxs: [],
+      marketTxs: [],
+      offerTxs: scannedTxs([make(900_000_000n)]),
+      vaultAddress: VAULT,
+      marketAddress: MARKET,
+      positionPolicy: POLICY,
+      params: PARAMS,
+    });
+    expect(events).toEqual([]);
+  });
+});
+
+describe("a listing sold by the treasury", () => {
+  it("is a sale with no fee: the whole ask is the treasury's proceeds", () => {
+    const T = seed(0x81);
+    const listingRef = { txHash: tx(1), outputIndex: 0 };
+    const events = classify(
+      [],
+      [
+        [
+          1,
+          [
+            {
+              address: MARKET,
+              value: nft(T),
+              datum: cbor(listingDatumData({ position: positionName(T), seller: TREASURY, askUnit: "lovelace", askAmount: 500_000_000n, expiry: null })),
+            },
+          ],
+        ],
+        [
+          2,
+          [
+            { address: TREASURY, value: { lovelace: 500_000_000n }, datum: refDatum(listingRef) },
+            { address: BUYER, value: nft(T) },
+          ],
+        ],
+      ],
+    );
+    expect(events).toMatchObject([{ kind: "sale", txHash: tx(2), amount: 500_000_000n, fee: 0n, received: 0n, feeFromRate: false }]);
+    expect(totalsOf(events)[0]).toMatchObject({ traded: 500_000_000n, tradeFees: 0n, received: 0n, sales: 1, offers: 0 });
+  });
+});
+
+describe("an address the chain has never seen", () => {
+  it("reads as an empty history instead of failing (the offer script before its first offer)", async () => {
+    const { fetcher, contract } = fake(true);
+    const inner = fetcher.fetchAddressTxs.bind(fetcher);
+    const notFound = { data: { status_code: 404, error: "Not Found", message: "The requested component has not been found." } };
+    (fetcher as unknown as { fetchAddressTxs: (a: string) => Promise<unknown> }).fetchAddressTxs = async (a) => {
+      if (a === OFFER) throw shape;
+      return inner(a);
+    };
+    (contract.scripts as unknown as { offer: { address: string } }).offer = { address: OFFER };
+    // As an object, as JSON text, and as JSON text encoded twice with an empty body (seen from Blockfrost).
+    const asText = JSON.stringify({ data: "", headers: {}, status: 404 });
+    let shape: unknown = notFound;
+    for (const s of [notFound, JSON.stringify(notFound), asText, JSON.stringify(asText), new Error(JSON.stringify(asText))]) {
+      shape = s;
+      const a = await readActivity(contract, fetcher);
+      expect(a.events).toHaveLength(5);
+      expect(a.scanned).toBe(11);
+    }
+  });
+
+  it("any other provider error still surfaces", async () => {
+    const { fetcher, contract } = fake(true);
+    (fetcher as unknown as { fetchAddressTxs: () => Promise<unknown> }).fetchAddressTxs = async () => {
+      throw { data: { status_code: 403, error: "Forbidden" } };
+    };
+    await expect(readActivity(contract, fetcher)).rejects.toMatchObject({ data: { status_code: 403 } });
   });
 });

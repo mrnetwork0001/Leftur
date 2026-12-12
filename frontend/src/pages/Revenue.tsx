@@ -6,8 +6,9 @@ import { decimalsOf, tickerOf } from "../lib/streams";
 import { useWallet } from "../lib/wallet";
 import { fmtAmount } from "../lib/yield";
 
-// How Leftur makes money, in numbers read from the chain: every create and
-// every sale on this network, and the fee each one paid the treasury.
+// How Leftur makes money, in numbers read from the chain: every create, every
+// listing sale and every accepted offer on this network, and the fee each one
+// paid the treasury.
 
 /** Outputs of a transaction never change, so they are kept for the browser session. */
 const sessionCache: ActivityCache = {
@@ -37,10 +38,14 @@ const when = (t: number | null) =>
     ? "—"
     : new Date(t).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-const KIND: Record<ProtocolEvent["kind"], { label: string; tone: "cobalt" | "streaming" }> = {
-  create: { label: "create", tone: "cobalt" },
-  sale: { label: "sale", tone: "streaming" },
+const KIND: Record<ProtocolEvent["kind"], { label: string; amount: string; tone: "cobalt" | "streaming" | "listed" }> = {
+  create: { label: "create", amount: "Stream size", tone: "cobalt" },
+  sale: { label: "listing sale", amount: "Price", tone: "streaming" },
+  offer: { label: "offer accepted", amount: "Offer", tone: "listed" },
 };
+/** A stream opened by a batch (payroll) transaction is labelled with its place in it. */
+const kindLabel = (e: ProtocolEvent) =>
+  e.batch && e.batch.size > 1 ? `create · batch ${e.batch.index + 1}/${e.batch.size}` : KIND[e.kind].label;
 
 type State = { activity: Activity | null; error: string | null; loading: boolean };
 
@@ -85,6 +90,7 @@ export function Revenue() {
   const fees = createFees + tradeFees;
   const creates = activity?.totals.reduce((n, t) => n + t.creates, 0) ?? 0;
   const sales = activity?.totals.reduce((n, t) => n + t.sales, 0) ?? 0;
+  const offers = activity?.totals.reduce((n, t) => n + t.offers, 0) ?? 0;
   const dash = (v: ReactNode) => (activity ? v : "—");
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -104,8 +110,9 @@ export function Revenue() {
           )
         }
       >
-        Two fees: {pct(rates.createFeeBps)} when a stream is created and {pct(rates.tradeFeeBps)} when one is sold. The
-        validators refuse a transaction that does not pay them to the treasury. The figures below are read from{" "}
+        Two fees: {pct(rates.createFeeBps)} when a stream is created and {pct(rates.tradeFeeBps)} when one is sold,
+        through a listing or an accepted offer. The validators refuse a transaction that does not pay them to the
+        treasury. The figures below are read from{" "}
         {config.label} transactions, not estimated.
       </PageHeader>
 
@@ -116,7 +123,11 @@ export function Revenue() {
           accent
           hint={activity ? `${ada(createFees)} creation + ${ada(tradeFees)} trade` : "creation + trade"}
         />
-        <Stat label="Volume traded · ADA" value={dash(ada(adaTotals?.traded ?? 0n))} hint={activity ? plural(sales, "sale") : "sales at the market"} />
+        <Stat
+          label="Volume traded · ADA"
+          value={dash(ada(adaTotals?.traded ?? 0n))}
+          hint={activity ? `${plural(sales, "listing sale")} · ${plural(offers, "accepted offer")}` : "listing sales and accepted offers"}
+        />
         <Stat
           label="Streams created · ADA"
           value={dash(ada(adaTotals?.created ?? 0n))}
@@ -176,7 +187,7 @@ export function Revenue() {
           <Glass className="overflow-hidden">
             <GlassHead
               title="Recent activity"
-              meta={activity ? `${events.length} fee events · ${activity.scanned} transactions read` : "creates and sales"}
+              meta={activity ? `${events.length} fee events · ${activity.scanned} transactions read` : "creates, sales and accepted offers"}
               right={
                 loading ? (
                   <Spinner />
@@ -187,7 +198,7 @@ export function Revenue() {
                 ) : undefined
               }
             />
-            <div className="hidden grid-cols-[0.7fr_1.1fr_1.1fr_1.2fr_1.3fr] gap-4 border-b border-white/[0.06] px-5 py-3 md:grid">
+            <div className="hidden grid-cols-[1.1fr_1.1fr_1fr_1.2fr_1.2fr] gap-4 border-b border-white/[0.06] px-5 py-3 md:grid">
               {["Kind", "Amount", "Fee", "Time", "Transaction"].map((h, i) => (
                 <span key={h} className={`label ${i === 1 || i === 2 ? "text-right" : ""}`}>
                   {h}
@@ -217,12 +228,12 @@ export function Revenue() {
               {events.map((e) => (
                 <li
                   key={`${e.kind}-${e.txHash}-${e.position}`}
-                  className="grid grid-cols-2 items-center gap-x-4 gap-y-3 px-5 py-3.5 md:grid-cols-[0.7fr_1.1fr_1.1fr_1.2fr_1.3fr]"
+                  className="grid grid-cols-2 items-center gap-x-4 gap-y-3 px-5 py-3.5 md:grid-cols-[1.1fr_1.1fr_1fr_1.2fr_1.2fr]"
                 >
                   <Cell label="Kind">
-                    <Pill tone={KIND[e.kind].tone}>{KIND[e.kind].label}</Pill>
+                    <Pill tone={KIND[e.kind].tone}>{kindLabel(e)}</Pill>
                   </Cell>
-                  <Cell label={e.kind === "create" ? "Stream size" : "Price"} right>
+                  <Cell label={KIND[e.kind].amount} right>
                     {amountOf(e.unit, e.amount)}
                   </Cell>
                   <Cell label="Fee" right accent>
@@ -237,6 +248,14 @@ export function Revenue() {
                 </li>
               ))}
             </ul>
+            {events.length > 0 && (
+              <p className="border-t border-white/[0.06] px-5 py-3.5 text-xs leading-relaxed text-mute">
+                The fee column is the protocol fee. A small ADA fee arrives as a 1.5 ADA output, because the ledger
+                sets a minimum output size, so the treasury receives more than the protocol fee on small trades. A
+                batch pays the creation fees of all its streams in one output; each stream is shown with its own
+                share. Splitting a stream is free and is not listed.
+              </p>
+            )}
           </Glass>
 
           <Projection createBps={rates.createFeeBps} tradeBps={rates.tradeFeeBps} fromSettings={activity !== null} />
@@ -265,7 +284,7 @@ export function Revenue() {
               )}
               <p className="text-xs leading-relaxed text-mute">
                 A fee is charged in the asset it is taken from: the vested asset for a new stream, the ask asset for a
-                sale. The headline figures count ADA only.
+                listing sale, the offered asset for an accepted offer. The headline figures count ADA only.
               </p>
             </div>
           </Glass>
@@ -304,7 +323,15 @@ export function Revenue() {
                 ask less {pct(rates.tradeFeeBps)}, and the treasury gets that {pct(rates.tradeFeeBps)}.
               </li>
               <li className="px-5 py-3.5">
-                Claiming, listing and cancelling are free. A fee that rounds down to zero is not charged.
+                <span className="text-paper">Accepted offer.</span> The offer script releases the bidder's funds only
+                if the bidder gets the Position NFT and the treasury gets {pct(rates.tradeFeeBps)} of the offer.
+              </li>
+              <li className="px-5 py-3.5">
+                <span className="text-paper">Treasury as seller.</span> When the treasury sells its own stream there is
+                no separate fee: the buyer must pay it the whole ask.
+              </li>
+              <li className="px-5 py-3.5">
+                Claiming, listing, cancelling, splitting, and making or withdrawing an offer are free. A fee that rounds down to zero is not charged.
               </li>
             </ul>
             <div className="border-t border-white/[0.06] px-5 py-3">

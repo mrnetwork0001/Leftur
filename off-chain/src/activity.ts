@@ -8,11 +8,15 @@ import {
 
 import {
   decodeListingDatum,
+  decodeOfferDatum,
   decodePositionDatum,
+  derivedName,
   type LefturContract,
   type LefturParams,
   type ListingDatum,
+  MAX_BATCH,
   MIN_OUTPUT_LOVELACE,
+  type OfferDatum,
   positionName,
   type PositionDatum,
 } from "./leftur.js";
@@ -25,19 +29,31 @@ import { feeOf } from "./pricing.js";
 // It needs nothing beyond Mesh's `IFetcher` (`fetchAddressTxs`, `fetchUTxOs`),
 // so it works with Blockfrost, a Blockfrost-compatible URL and Koios alike.
 // The treasury is an ordinary wallet with unrelated transactions, so the
-// reader walks the transactions of the vault and market *script* addresses and
-// recognises events by the outputs the validators force a transaction to have:
+// reader walks the transactions of the vault, market and offer *script*
+// addresses and recognises events by the outputs the validators force a
+// transaction to have. It reads outputs only: no inputs, no mint field.
 //
 // - create: an output at the vault with a position datum, and a fee output
 //   whose inline datum is the seed `OutputReference` the Position NFT is named
 //   after. A claim's continuation also sits at the vault, but its position was
 //   already seen in an earlier transaction and it carries no such fee output.
+// - batch create (a payroll run): several vault outputs whose positions are
+//   `derivedName(seed, i)`, and ONE fee output per asset tagged with the seed,
+//   carrying the sum of their fees. Each stream is its own event; how the one
+//   output is shared between them is described at `shareFee`.
+// - split: two vault outputs whose positions are `derivedName(ref, 0 | 1)` of
+//   the vault UTxO that was split. A split pays no fee and is not an event; it
+//   is recognised only so its parts are not mistaken for new streams.
 // - sale: outputs whose inline datum is the `OutputReference` of a market
 //   listing; one pays the seller, the other the treasury. Listing and
 //   cancelling produce no such output.
+// - offer: an accepted offer. Outputs whose inline datum is the
+//   `OutputReference` of an offer UTxO: one hands the Position NFT to the
+//   bidder, the other pays the treasury. Making and withdrawing an offer
+//   produce no such output.
 
-/** Event kinds. More can be added (an accepted offer, say) without breaking readers. */
-export type ActivityKind = "create" | "sale";
+/** Event kinds. More can be added without breaking readers. */
+export type ActivityKind = "create" | "sale" | "offer";
 
 export type ProtocolEvent = {
   kind: ActivityKind;
@@ -48,15 +64,17 @@ export type ProtocolEvent = {
   time: number | null;
   /** The Position NFT's asset name. */
   position: string;
-  /** Asset the amount and fee are in: the vested asset (create) or the ask asset (sale). */
+  /** Asset the amount and fee are in: the vested asset (create), the ask asset (sale) or the offered asset (offer). */
   unit: string;
-  /** Stream size for a create; price for a sale. */
+  /** Stream size for a create; price for a sale; the offer's amount for an accepted offer. */
   amount: bigint;
   /** The protocol fee: the share of `amount` the validator required for the treasury. */
   fee: bigint;
   /**
    * What the fee output really carries of `unit`. An ada output cannot be
    * smaller than the ledger minimum, so a small ada fee arrives topped up.
+   * For a batch, the one fee output is shared out so the events' `received`
+   * add up to it exactly (see `shareFee`).
    */
   received: bigint;
   /**
@@ -64,20 +82,29 @@ export type ProtocolEvent = {
    * off it and was worked out from the current fee rate instead.
    */
   feeFromRate: boolean;
+  /**
+   * Set on a create that was part of a batch (`CreateMany`): its place among
+   * the streams of that transaction, and how many there were.
+   */
+  batch?: { index: number; size: number };
 };
 
 export type AssetTotals = {
   unit: string;
   /** Sum of stream sizes created in this asset. */
   created: bigint;
-  /** Sum of sale prices paid in this asset. */
+  /** Sum of prices paid in this asset: listing sales and accepted offers. */
   traded: bigint;
   createFees: bigint;
+  /** Trade fees of listing sales and accepted offers. */
   tradeFees: bigint;
   /** What the treasury's fee outputs carried in this asset (see `ProtocolEvent.received`). */
   received: bigint;
   creates: number;
+  /** Listings bought. */
   sales: number;
+  /** Offers accepted. */
+  offers: number;
 };
 
 export type Activity = {
@@ -86,7 +113,7 @@ export type Activity = {
   /** One entry per asset seen, ada first. */
   totals: AssetTotals[];
   params: LefturParams;
-  /** Distinct transactions inspected at the vault and market addresses. */
+  /** Distinct transactions inspected at the vault, market and offer addresses. */
   scanned: number;
 };
 
@@ -126,9 +153,10 @@ export type ActivityOptions = {
 };
 
 type PJ = { constructor?: number | bigint; fields?: PJ[]; int?: number | bigint; bytes?: string };
+type Ref = { txHash: string; outputIndex: number };
 
 /** `OutputReference` inline datum → its tx hash and index, or undefined for anything else. */
-export function decodeOutputReference(cbor: string | undefined): { txHash: string; outputIndex: number } | undefined {
+export function decodeOutputReference(cbor: string | undefined): Ref | undefined {
   if (!cbor) return undefined;
   try {
     const j = deserializeDatum<PJ>(cbor);
@@ -142,6 +170,14 @@ export function decodeOutputReference(cbor: string | undefined): { txHash: strin
 }
 
 const quantity = (o: SlimOutput, unit: string) => BigInt(o.amount.find((a) => a.unit === unit)?.quantity ?? "0");
+
+/**
+ * What a fee output pays in `unit`. An ada fee is an ada-only output: the ada
+ * that rides along in a native-asset fee output is that output's own ledger
+ * minimum, not an ada fee.
+ */
+const feePaid = (o: SlimOutput, unit: string) =>
+  unit === "lovelace" && o.amount.some((a) => a.unit !== "lovelace" && BigInt(a.quantity) > 0n) ? 0n : quantity(o, unit);
 
 /**
  * The protocol fee behind a fee output. A native-asset output, or an ada one
@@ -162,13 +198,63 @@ function protocolFee(
   return { fee: byRate < received ? byRate : received, feeFromRate: true };
 }
 
+/**
+ * Share one fee output between the streams it pays for (one stream for a
+ * plain create, several for a batch). `received` is what the output carries
+ * of `unit`; `amounts` are the stream sizes in that unit, in batch order.
+ *
+ * - The fees: the validator asks for the sum of each stream's own
+ *   `amount * rate / 10,000` (rounded down per stream). When the output
+ *   carries the fee itself (a native asset, or ada above the ledger minimum)
+ *   and that sum at the current rate equals it, each stream gets its own
+ *   share. If it does not (the rate was different then), the output is split
+ *   in proportion to the stream sizes, the rounding remainder going to the
+ *   last stream. Either way the fees add up to the output.
+ * - An ada output at the ledger minimum was topped up, so each fee is the
+ *   current rate applied to its stream (`feeFromRate`), never more in total
+ *   than the output holds.
+ * - `received`: each stream's fee, plus the whole top-up on the first stream,
+ *   so the events' `received` add up to exactly what the output holds and
+ *   nothing is counted twice.
+ */
+export function shareFee(
+  unit: string,
+  amounts: bigint[],
+  received: bigint,
+  bps: number,
+): { fee: bigint; received: bigint; feeFromRate: boolean }[] {
+  if (received === 0n) return amounts.map(() => ({ fee: 0n, received: 0n, feeFromRate: false }));
+  const proRata = (total: bigint): bigint[] => {
+    const whole = amounts.reduce((s, a) => s + a, 0n);
+    if (whole === 0n) return amounts.map((_, i) => (i === 0 ? total : 0n));
+    const shares = amounts.map((a) => (total * a) / whole);
+    shares[shares.length - 1]! += total - shares.reduce((s, x) => s + x, 0n);
+    return shares;
+  };
+  const byRate = amounts.map((a) => feeOf(a, bps));
+  const rateSum = byRate.reduce((s, x) => s + x, 0n);
+  const toppedUp = unit === "lovelace" && received <= MIN_OUTPUT_LOVELACE;
+  const fees = toppedUp
+    ? rateSum <= received
+      ? byRate
+      : proRata(received)
+    : rateSum === received
+      ? byRate
+      : proRata(received);
+  const extra = received - fees.reduce((s, x) => s + x, 0n);
+  return fees.map((fee, i) => ({ fee, received: fee + (i === 0 ? extra : 0n), feeFromRate: toppedUp }));
+}
+
 export type ClassifyInput = {
   /** Transactions touching the vault address. */
   vaultTxs: ScannedTx[];
   /** Transactions touching the market address. */
   marketTxs: ScannedTx[];
+  /** Transactions touching the offer address. Left out, no offer is reported. */
+  offerTxs?: ScannedTx[];
   vaultAddress: string;
   marketAddress: string;
+  offerAddress?: string;
   /** The vault script hash, which is also the Position NFT policy. */
   positionPolicy: string;
   params: LefturParams;
@@ -181,58 +267,130 @@ const oldestFirst = (txs: ScannedTx[]) =>
     .sort((a, b) => (a.tx.slot !== null && b.tx.slot !== null && a.tx.slot !== b.tx.slot ? a.tx.slot - b.tx.slot : b.i - a.i))
     .map((x) => x.tx);
 
-/** Recognise creates and sales among scanned transactions. Pure. */
+const refKey = (r: Ref) => `${r.txHash}#${r.outputIndex}`;
+
+/** A transaction's outputs that carry an `OutputReference` datum, grouped by that reference. */
+function taggedOutputs(tx: ScannedTx, skip: (o: SlimOutput) => boolean): { ref: Ref; outputs: SlimOutput[] }[] {
+  const groups = new Map<string, { ref: Ref; outputs: SlimOutput[] }>();
+  for (const out of tx.outputs) {
+    if (skip(out)) continue;
+    const ref = decodeOutputReference(out.datum);
+    // A reference to the transaction's own output cannot be something it spent.
+    if (!ref || ref.txHash === tx.hash) continue;
+    const group = groups.get(refKey(ref)) ?? { ref, outputs: [] };
+    group.outputs.push(out);
+    groups.set(refKey(ref), group);
+  }
+  return [...groups.values()];
+}
+
+/** Recognise creates, sales and accepted offers among scanned transactions. Pure. */
 export function classifyActivity(input: ClassifyInput): ProtocolEvent[] {
-  const { vaultAddress, marketAddress, positionPolicy, params } = input;
+  const { vaultAddress, marketAddress, offerAddress, positionPolicy, params } = input;
   const networkId = marketAddress.startsWith("addr_test") ? 0 : 1;
   const events: ProtocolEvent[] = [];
   const base = (tx: ScannedTx) => ({ txHash: tx.hash, slot: tx.slot, time: tx.time });
 
   // ---- creates -------------------------------------------------------------
-  const seen = new Set<string>();
-  for (const tx of oldestFirst(input.vaultTxs)) {
+  type VaultOut = { out: SlimOutput; datum: PositionDatum; unit: string; total: bigint };
+  const vaultOutputs = (tx: ScannedTx): VaultOut[] => {
+    const found: VaultOut[] = [];
     for (const out of tx.outputs) {
       if (out.address !== vaultAddress || !out.datum) continue;
-      let datum: PositionDatum;
       try {
-        datum = decodePositionDatum(out.datum);
+        const datum = decodePositionDatum(out.datum);
+        const asset = datum.bundle[0];
+        if (datum.beneficiaryScript !== positionPolicy || !asset) continue;
+        found.push({ out, datum, unit: asset.unit, total: asset.total });
       } catch {
-        continue;
+        // not a position
       }
-      const asset = datum.bundle[0];
-      if (datum.beneficiaryScript !== positionPolicy || !asset) continue;
-      const first = !seen.has(datum.position);
-      seen.add(datum.position);
+    }
+    return found;
+  };
 
-      // The fee output is tagged with the seed the Position NFT is named after.
-      const feeOutputs = tx.outputs.filter((o) => {
-        if (o.address === vaultAddress) return false;
-        const ref = decodeOutputReference(o.datum);
-        return ref !== undefined && ref.outputIndex < 256 && positionName(ref) === datum.position;
-      });
-      // With no fee due (a zero rate, or a dust-sized stream) there is no fee
-      // output: then a create is the position's first appearance, fully funded.
-      const unpaidCreate = first && feeOutputs.length === 0 && quantity(out, asset.unit) >= asset.total;
-      if (feeOutputs.length === 0 && !unpaidCreate) continue;
+  // The names a split of each scanned vault UTxO would mint. A split spends a
+  // vault UTxO, so the transaction that made that UTxO is in the vault's
+  // history too. The names are hashes of the UTxO's reference, so a position
+  // carrying one can only be a part of that split (or of a batch seeded by the
+  // same reference, which pays a tagged fee and is matched before this).
+  const splitPart = new Set<string>();
+  for (const tx of input.vaultTxs) {
+    for (const out of tx.outputs) {
+      if (out.address !== vaultAddress || out.index > 65_535) continue;
+      const ref = { txHash: tx.hash, outputIndex: out.index };
+      splitPart.add(derivedName(ref, 0));
+      splitPart.add(derivedName(ref, 1));
+    }
+  }
 
-      const received = feeOutputs.reduce((sum, o) => sum + quantity(o, asset.unit), 0n);
+  const seen = new Set<string>();
+  for (const tx of oldestFirst(input.vaultTxs)) {
+    const vaults = vaultOutputs(tx);
+    if (vaults.length === 0) continue;
+    const matched = new Set<VaultOut>();
+
+    // Fee outputs are tagged with the seed: `positionName(seed)` names the
+    // one stream of a plain create, `derivedName(seed, i)` those of a batch.
+    for (const { ref, outputs } of taggedOutputs(tx, (o) => o.address === vaultAddress)) {
+      const single = ref.outputIndex < 256 ? positionName(ref) : undefined;
+      const derived = new Map<string, number>();
+      if (ref.outputIndex <= 65_535) {
+        for (let i = 0; i < MAX_BATCH; i++) derived.set(derivedName(ref, i), i);
+      }
+      const members = vaults
+        .filter((v) => !matched.has(v) && (v.datum.position === single || derived.has(v.datum.position)))
+        .sort((a, b) => (derived.get(a.datum.position) ?? 0) - (derived.get(b.datum.position) ?? 0));
+      if (members.length === 0) continue;
+      const isBatch = members.some((v) => derived.has(v.datum.position));
+
+      for (const unit of new Set(members.map((v) => v.unit))) {
+        const ofUnit = members.filter((v) => v.unit === unit);
+        const received = outputs.reduce((sum, o) => sum + feePaid(o, unit), 0n);
+        const shares = shareFee(unit, ofUnit.map((v) => v.total), received, params.createFeeBps);
+        ofUnit.forEach((v, i) => {
+          matched.add(v);
+          events.push({
+            kind: "create",
+            ...base(tx),
+            position: v.datum.position,
+            unit,
+            amount: v.total,
+            ...shares[i]!,
+            ...(isBatch ? { batch: { index: members.indexOf(v), size: members.length } } : {}),
+          });
+        });
+      }
+    }
+
+    for (const v of vaults) {
+      const first = !seen.has(v.datum.position);
+      seen.add(v.datum.position);
+      if (matched.has(v)) continue;
+      // With no fee due (a zero rate, or dust-sized streams) there is no fee
+      // output: then a create is a position's first appearance, fully funded,
+      // that is not a part of a split. (A batch that owes no fee at all is
+      // reported as plain creates: without a tagged output its seed is unknown.)
+      // If the history was cut short (`maxPage`) the split UTxO may not have
+      // been scanned, and its parts cannot be told from such creates.
+      if (!first || splitPart.has(v.datum.position)) continue;
+      if (quantity(v.out, v.unit) < v.total) continue;
       events.push({
         kind: "create",
         ...base(tx),
-        position: datum.position,
-        unit: asset.unit,
-        amount: asset.total,
-        received,
-        ...(received === 0n
-          ? { fee: 0n, feeFromRate: false }
-          : protocolFee(asset.unit, asset.total, received, params.createFeeBps)),
+        position: v.datum.position,
+        unit: v.unit,
+        amount: v.total,
+        fee: 0n,
+        received: 0n,
+        feeFromRate: false,
       });
     }
   }
 
   // ---- sales ---------------------------------------------------------------
   const marketByHash = new Map(input.marketTxs.map((tx) => [tx.hash, tx]));
-  const listingAt = (ref: { txHash: string; outputIndex: number }): ListingDatum | undefined => {
+  const listingAt = (ref: Ref): ListingDatum | undefined => {
     const out = marketByHash.get(ref.txHash)?.outputs.find((o) => o.index === ref.outputIndex);
     if (!out || out.address !== marketAddress || !out.datum) return undefined;
     try {
@@ -244,47 +402,78 @@ export function classifyActivity(input: ClassifyInput): ProtocolEvent[] {
   };
 
   for (const tx of input.marketTxs) {
-    // Group this transaction's tagged outputs by the listing they settle.
-    const tagged = new Map<string, { ref: { txHash: string; outputIndex: number }; outputs: SlimOutput[] }>();
-    for (const out of tx.outputs) {
-      const ref = decodeOutputReference(out.datum);
-      if (!ref || ref.txHash === tx.hash) continue;
-      const key = `${ref.txHash}#${ref.outputIndex}`;
-      const group = tagged.get(key) ?? { ref, outputs: [] };
-      group.outputs.push(out);
-      tagged.set(key, group);
-    }
-    for (const { ref, outputs } of tagged.values()) {
+    // This transaction's tagged outputs, by the listing they settle.
+    for (const { ref, outputs } of taggedOutputs(tx, () => false)) {
       const listing = listingAt(ref);
       if (!listing) continue;
       const unit = listing.askUnit;
-      const sellerIs = (o: SlimOutput) => o.address === listing.seller;
-      let sellerOutputs: SlimOutput[];
-      let feeOutputs: SlimOutput[];
-      if (listing.seller === params.treasury) {
-        // The treasury sold its own stream: its first tagged output is the proceeds.
-        sellerOutputs = outputs.filter(sellerIs).slice(0, 1);
-        feeOutputs = outputs.filter((o) => !sellerOutputs.includes(o));
-      } else {
-        sellerOutputs = outputs.filter(sellerIs);
-        feeOutputs = outputs.filter((o) => !sellerIs(o));
-      }
+      const sellerOutputs = outputs.filter((o) => o.address === listing.seller);
       if (sellerOutputs.length === 0) continue;
       const sellerPaid = sellerOutputs.reduce((sum, o) => sum + quantity(o, unit), 0n);
-      const received = feeOutputs.reduce((sum, o) => sum + quantity(o, unit), 0n);
+      const sale = { kind: "sale" as const, ...base(tx), position: listing.position, unit, amount: listing.askAmount };
+
+      if (listing.seller === params.treasury) {
+        // The treasury sold its own stream. The market then asks for the whole
+        // ask at that one address and for no separate fee: what arrives is the
+        // treasury's proceeds as a seller, not protocol revenue, so the fee is
+        // zero by rule and nothing is counted as received.
+        events.push({ ...sale, fee: 0n, received: 0n, feeFromRate: false });
+        continue;
+      }
+      const feeOutputs = outputs.filter((o) => o.address !== listing.seller);
+      const received = feeOutputs.reduce((sum, o) => sum + feePaid(o, unit), 0n);
       // The seller is paid ask - fee; when that output is above the minimum it pins the fee.
       const exact =
         unit !== "lovelace" || sellerPaid > MIN_OUTPUT_LOVELACE ? listing.askAmount - sellerPaid : undefined;
       events.push({
-        kind: "sale",
-        ...base(tx),
-        position: listing.position,
-        unit,
-        amount: listing.askAmount,
+        ...sale,
         received,
         ...(received === 0n
           ? { fee: 0n, feeFromRate: false }
           : protocolFee(unit, listing.askAmount, received, params.tradeFeeBps, exact)),
+      });
+    }
+  }
+
+  // ---- accepted offers -------------------------------------------------------
+  const offerTxs = offerAddress ? (input.offerTxs ?? []) : [];
+  const offerByHash = new Map(offerTxs.map((tx) => [tx.hash, tx]));
+  const offerAt = (ref: Ref): OfferDatum | undefined => {
+    const out = offerByHash.get(ref.txHash)?.outputs.find((o) => o.index === ref.outputIndex);
+    if (!out || out.address !== offerAddress || !out.datum) return undefined;
+    try {
+      const datum = decodeOfferDatum(out.datum, networkId);
+      return datum.positionPolicy === positionPolicy && datum.offerAmount > 0n ? datum : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
+  for (const tx of offerTxs) {
+    for (const { ref, outputs } of taggedOutputs(tx, () => false)) {
+      const offer = offerAt(ref);
+      if (!offer) continue;
+      const nft = positionPolicy + offer.position;
+      // Accepting hands the Position NFT to the bidder in a tagged output.
+      // A withdrawal tags nothing, so it never gets here.
+      const delivered = outputs.filter((o) => o.address === offer.bidder && quantity(o, nft) >= 1n);
+      if (delivered.length === 0) continue;
+      const unit = offer.offerUnit;
+      // The fee is the other tagged payment. The seller's proceeds
+      // are not tagged, so nothing pins a fee that arrived topped up: it is
+      // then worked out from the current rate.
+      const feeOutputs = outputs.filter((o) => !delivered.includes(o));
+      const received = feeOutputs.reduce((sum, o) => sum + feePaid(o, unit), 0n);
+      events.push({
+        kind: "offer",
+        ...base(tx),
+        position: offer.position,
+        unit,
+        amount: offer.offerAmount,
+        received,
+        ...(received === 0n
+          ? { fee: 0n, feeFromRate: false }
+          : protocolFee(unit, offer.offerAmount, received, params.tradeFeeBps)),
       });
     }
   }
@@ -298,7 +487,7 @@ export function totalsOf(events: ProtocolEvent[]): AssetTotals[] {
   for (const e of events) {
     const t =
       by.get(e.unit) ??
-      { unit: e.unit, created: 0n, traded: 0n, createFees: 0n, tradeFees: 0n, received: 0n, creates: 0, sales: 0 };
+      { unit: e.unit, created: 0n, traded: 0n, createFees: 0n, tradeFees: 0n, received: 0n, creates: 0, sales: 0, offers: 0 };
     by.set(e.unit, t);
     t.received += e.received;
     if (e.kind === "create") {
@@ -308,7 +497,8 @@ export function totalsOf(events: ProtocolEvent[]): AssetTotals[] {
     } else {
       t.traded += e.amount;
       t.tradeFees += e.fee;
-      t.sales += 1;
+      if (e.kind === "offer") t.offers += 1;
+      else t.sales += 1;
     }
   }
   return [...by.values()].sort((a, b) =>
@@ -317,6 +507,23 @@ export function totalsOf(events: ProtocolEvent[]): AssetTotals[] {
 }
 
 const CACHE_PREFIX = "leftur:tx:";
+
+/** A provider's "no such thing" answer, in the shapes Mesh's providers throw it. */
+function isNotFound(e: unknown): boolean {
+  const seen = new Set<unknown>();
+  const walk = (x: unknown, depth: number): boolean => {
+    if (typeof x === "string") {
+      // Providers also throw the response as JSON text, sometimes encoded twice.
+      return /status(_code)?\\*"\s*:\s*404\b/.test(x);
+    }
+    if (typeof x !== "object" || x === null || depth > 3 || seen.has(x)) return false;
+    seen.add(x);
+    const o = x as Record<string, unknown>;
+    if (o.status === 404 || o.status_code === 404) return true;
+    return walk(o.data, depth + 1) || walk(o.response, depth + 1) || walk(o.message, depth + 1);
+  };
+  return walk(e, 0);
+}
 
 function slim(utxos: UTxO[]): SlimOutput[] {
   return utxos.map((u) => ({
@@ -328,7 +535,8 @@ function slim(utxos: UTxO[]): SlimOutput[] {
 }
 
 /**
- * Read Leftur's creates and sales, and the fees they paid, from the chain.
+ * Read Leftur's creates, sales and accepted offers, and the fees they paid,
+ * from the chain.
  * One request per script address for its history, then one per transaction
  * not yet in `options.cache`, in sequence.
  */
@@ -363,10 +571,14 @@ export async function readActivity(
 
   const scanned = new Map<string, ScannedTx>();
   const scan = async (address: string): Promise<ScannedTx[]> => {
-    const history = await fetcher.fetchAddressTxs(
-      address,
-      options.maxPage !== undefined ? { maxPage: options.maxPage } : undefined,
-    );
+    const history = await fetcher
+      .fetchAddressTxs(address, options.maxPage !== undefined ? { maxPage: options.maxPage } : undefined)
+      .catch((e: unknown) => {
+        // Blockfrost answers 404 for an address the chain has never seen: a
+        // script nobody has used yet (the offer script before the first offer).
+        if (isNotFound(e)) return [];
+        throw e;
+      });
     const txs: ScannedTx[] = [];
     for (const info of history) {
       let tx = scanned.get(info.hash);
@@ -389,11 +601,16 @@ export async function readActivity(
   // One address after the other: providers rate-limit bursts.
   const vaultTxs = await scan(vaultAddress);
   const marketTxs = await scan(marketAddress);
+  // A deployment from before offers existed has no offer script.
+  const offerAddress: string | undefined = contract.scripts.offer?.address;
+  const offerTxs = offerAddress ? await scan(offerAddress) : [];
   const events = classifyActivity({
     vaultTxs,
     marketTxs,
+    offerTxs,
     vaultAddress,
     marketAddress,
+    offerAddress,
     positionPolicy: contract.positionPolicy,
     params,
   });
