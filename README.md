@@ -76,32 +76,71 @@ transaction by hand.
 - Fee revenue grows with stream volume (creation fee) and with secondary
   turnover (trade fee).
 
-## Preprod deployment
+## Deployments
 
-The script hashes and transaction hashes below come from
-[`deployments/preprod.json`](deployments/preprod.json), which
-`just deploy-preprod` and `just smoke-preprod` write. The app's **Proof**
-page (`/verify`) reads the same file.
+Leftur is deployed on **Preprod** (required) and on **Mainnet**. On each, a
+full lifecycle ran end to end: create, partial claim, list, cancel, relist,
+buy with the 0.5 % fee to the treasury, final claim with the Position NFT
+burned, and the helper wallets swept back. `just deploy-<network>` and
+`just smoke-<network>` write these files, and the app's **Proof** page
+(`/verify`) reads them.
+
+### Preprod
+
+Source: [`deployments/preprod.json`](deployments/preprod.json).
 
 | Item | Value |
 |------|-------|
-| Position NFT policy ID (= vault script hash) | _pending deployment_ |
-| Vault script address (`leftur_vault`) | _pending deployment_ |
-| Market script hash (`leftur_market`) | _pending deployment_ |
-| Market script address | _pending deployment_ |
-| Settings NFT policy ID (contracts-library) | _pending deployment_ |
-| Settings address | _pending deployment_ |
+| Position NFT policy ID (= vault script hash) | `ea029bca0ecd4cf9750f0bb83c8f0af0049d7018a2a97a071f55e580` |
+| Vault script address (`leftur_vault`) | [`addr_test1wr4q9x72pmx5e7t4pu9ms0y0ptcqf8tsrz32j7s8ra27tqq8fsgkj`](https://preprod.cardanoscan.io/address/addr_test1wr4q9x72pmx5e7t4pu9ms0y0ptcqf8tsrz32j7s8ra27tqq8fsgkj) |
+| Market script hash (`leftur_market`) | `3e1e71a94418dc8bc194776ca10551d796508f6bb0386a7c306864d4` |
+| Market script address | [`addr_test1wqlpuudfgsvdez7pj3mkegg928tev5y0dwcrs6nuxp5xf4qvhkcma`](https://preprod.cardanoscan.io/address/addr_test1wqlpuudfgsvdez7pj3mkegg928tev5y0dwcrs6nuxp5xf4qvhkcma) |
+| Settings NFT policy ID (contracts-library) | `18664f4faa15d2dfca9d0302dc8c3cb769c1100f866173f0e3199456` |
+| Settings address | [`addr_test1wqvxvn604g2a9h72n5ps9hyv8jmknsgsp7rxzulsuvveg4sg2wxzp`](https://preprod.cardanoscan.io/address/addr_test1wqvxvn604g2a9h72n5ps9hyv8jmknsgsp7rxzulsuvveg4sg2wxzp) |
 
 | Lifecycle step | Preprod transaction |
 |----------------|---------------------|
-| Settings deployed | _pending_ |
-| Stream created, Position NFT minted | _pending_ |
-| Partial claim | _pending_ |
-| Listed | _pending_ |
-| Listing cancelled | _pending_ |
-| Relisted | _pending_ |
-| Bought (fee to treasury) | _pending_ |
-| Final claim, NFT burned | _pending_ |
+| Settings deployed | [`213a3e9e69…0deab6`](https://preprod.cardanoscan.io/transaction/213a3e9e692a8dd4f8cf8c42f5199d331fa6d930cf7360ff61b0e678220deab6) |
+| Helper wallets funded | [`d1a45a9eea…562e93`](https://preprod.cardanoscan.io/transaction/d1a45a9eea4a9b8910867d24488b1fba3bf0a8ccd6a35d45c8dc344c9c562e93) |
+| Stream created, Position NFT minted | [`7dcef07859…06e8cc`](https://preprod.cardanoscan.io/transaction/7dcef078593aa5c0d4734eabb3b14dd0bdb1d73d7e4371f5e739205ac106e8cc) |
+| Partial claim | [`a8f3a0c3ef…988965`](https://preprod.cardanoscan.io/transaction/a8f3a0c3ef367533b67e67d49a432746f7079c9e97250b8960809ae6a2988965) |
+| Listed | [`7f9437c079…6cb1e5`](https://preprod.cardanoscan.io/transaction/7f9437c07988624029cdf6d8af3f793ba7eb358aba227cb5e6a8f7a35f6cb1e5) |
+| Listing cancelled | [`8e77c35bff…3c33fd`](https://preprod.cardanoscan.io/transaction/8e77c35bff4799a7a3f7964ab4ca4cb3eb92c5dcef20810fe41c0ebbd53c33fd) |
+| Relisted | [`c2c8525fb1…0f3a3f`](https://preprod.cardanoscan.io/transaction/c2c8525fb1f20655eb431f200c09f09924a25951a7bc6b01040cb0ffd90f3a3f) |
+| Bought (fee to treasury) | [`2663c916ed…741d1c`](https://preprod.cardanoscan.io/transaction/2663c916edb3467ff3dec9ae63a87e4eaf7d033c884ed8d2ff03dd2f55741d1c) |
+| Final claim, NFT burned | [`4d51e1018a…fcf257`](https://preprod.cardanoscan.io/transaction/4d51e1018af6a3f8d3bcb0d472139a8b91408db417d27fdedef66392d7fcf257) |
+| Helper funds returned (contributor) | [`c50b500ca9…6382a9`](https://preprod.cardanoscan.io/transaction/c50b500ca953aa99e32e32212c81f882b90adf9d0c24cbede4f16ff8496382a9) |
+| Helper funds returned (buyer) | [`7373b153cd…744592`](https://preprod.cardanoscan.io/transaction/7373b153cd4b40b46e1b24b3a06b05311325188cc80e22a2b3723a5881744592) |
+
+### Mainnet
+
+Source: [`deployments/mainnet.json`](deployments/mainnet.json).
+
+| Item | Value |
+|------|-------|
+| Position NFT policy ID (= vault script hash) | `2e316c4e2282c90b6c6d28cb891fed148c5d9e1ec9ccdb88afabaf8f` |
+| Vault script address (`leftur_vault`) | [`addr1wyhrzmzwy2pvjzmvd55vhzgla52gchv7rmyuekug4746lrc4ed3h2`](https://cardanoscan.io/address/addr1wyhrzmzwy2pvjzmvd55vhzgla52gchv7rmyuekug4746lrc4ed3h2) |
+| Market script hash (`leftur_market`) | `ec01df8099c4b86f29b72617e880da989ed918c70a7ac9ef4b625f79` |
+| Market script address | [`addr1w8kqrhuqn8ztsmefkunp06yqm2vfakgccu984j00fd3977g2zwr6s`](https://cardanoscan.io/address/addr1w8kqrhuqn8ztsmefkunp06yqm2vfakgccu984j00fd3977g2zwr6s) |
+| Settings NFT policy ID (contracts-library) | `c3eb4f8ec8834f692caa6f8aeab7f87862b97eda67610ab4a3414db0` |
+| Settings address | [`addr1w8p7knuwezp576fv4fhc464hlpux9wt7mfnkzz455dq5mvqxtgz3c`](https://cardanoscan.io/address/addr1w8p7knuwezp576fv4fhc464hlpux9wt7mfnkzz455dq5mvqxtgz3c) |
+
+| Lifecycle step | Mainnet transaction |
+|----------------|---------------------|
+| Settings deployed | [`509ec3c64b…501cca`](https://cardanoscan.io/transaction/509ec3c64b46c37a4f7c0cb50878713f829878f3e1827c9321e11050ab501cca) |
+| Helper wallets funded | [`fcc4667481…cc4a82`](https://cardanoscan.io/transaction/fcc46674812aa88269c731e71120c872b042469e38cd88d8e1b5ce14bacc4a82) |
+| Stream created, Position NFT minted | [`ff4e52a918…b35540`](https://cardanoscan.io/transaction/ff4e52a91861e0bd4389ca1efe055e54090d6781c99ecfc665e86fca9eb35540) |
+| Partial claim | [`82171fcffb…e627a5`](https://cardanoscan.io/transaction/82171fcffb3443e3da775f12d0be8e2ed1d85f3dc4ef0af22c0418b0b0e627a5) |
+| Listed | [`b4e127db07…e910d8`](https://cardanoscan.io/transaction/b4e127db0788f860708e64deab92234251b771119f7c2def5c34628ecfe910d8) |
+| Listing cancelled | [`7eb2942d8b…d171d3`](https://cardanoscan.io/transaction/7eb2942d8bef1b2268e6501fdbd1d1ccc509393c21353596e8c0f5d686d171d3) |
+| Relisted | [`50d23ecb40…35bfd3`](https://cardanoscan.io/transaction/50d23ecb406a871a99918b064868d85ce706b2e03ded893b098a54533235bfd3) |
+| Bought (fee to treasury) | [`6846abd2aa…7b7ec1`](https://cardanoscan.io/transaction/6846abd2aa7f7c2df08f7b09d34edc529b75c5d2b74f8b2c818fb998b57b7ec1) |
+| Final claim, NFT burned | [`2b7d537ca8…e05790`](https://cardanoscan.io/transaction/2b7d537ca8db40452771a4fc528053058a234422ac2f800d19fa24f4cce05790) |
+| Helper funds returned (contributor) | [`dfa431ec5a…95d27e`](https://cardanoscan.io/transaction/dfa431ec5afdf437a43fc34cd6dd955691a90784cf81e4fdad4f24c11e95d27e) |
+| Helper funds returned (buyer) | [`4a158406c9…52e15f`](https://cardanoscan.io/transaction/4a158406c944cde649824b4ec06d7f7167b0d3e7917b63b3d2d2f3f92e52e15f) |
+
+The Mainnet run used 5 ADA. The contracts are not audited: use amounts you
+can afford to lose.
 
 ## Run the app (Preprod), one command
 
