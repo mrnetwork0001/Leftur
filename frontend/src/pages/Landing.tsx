@@ -144,6 +144,7 @@ export function Landing() {
   const hero = demoStreams[0]!;
   const root = useRef<HTMLDivElement>(null);
   useReveal(root);
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   return (
     <div ref={root}>
@@ -466,8 +467,8 @@ export function Landing() {
         <div className="grid gap-12 lg:grid-cols-[0.7fr_1.3fr]">
           <SectionHead label="Questions" title="Asked" accent="often." />
           <Glass rv="stagger" className="divide-y divide-white/[0.06]">
-            {FAQ.map(([q, a]) => (
-              <Faq key={q} q={q} a={a} />
+            {FAQ.map(([q, a], i) => (
+              <Faq key={q} q={q} a={a} open={openFaq === i} onToggle={() => setOpenFaq((o) => (o === i ? null : i))} />
             ))}
           </Glass>
         </div>
@@ -497,12 +498,12 @@ export function Landing() {
   );
 }
 
-function Faq({ q, a }: { q: string; a: ReactNode }) {
-  const [open, setOpen] = useState(false);
+/** One FAQ row. The page keeps one answer open at a time. */
+function Faq({ q, a, open, onToggle }: { q: string; a: ReactNode; open: boolean; onToggle: () => void }) {
   return (
     <div>
       <button
-        onClick={() => setOpen((o) => !o)}
+        onClick={onToggle}
         className="flex w-full items-center justify-between gap-6 px-6 py-5 text-left"
         aria-expanded={open}
       >
