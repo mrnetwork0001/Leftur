@@ -33,6 +33,26 @@ test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
     @just -f devnet/Justfile test
 
+# --- Frontend (Vite + React) ---
+# One command: build the blueprint and SDK, install, and serve the app on
+# http://localhost:5173 against Preprod (provider key from frontend/.env or the
+# in-app "Preprod proof" page).
+frontend: build
+    @echo '{{BOLD + CYAN}}▶ frontend · Preprod · http://localhost:5173{{NORMAL}}'
+    @just -f frontend/Justfile run
+
+build-frontend: build
+    @just -f frontend/Justfile build
+
+# --- Preprod deployment (needs off-chain/.env.local: MNEMONIC + a provider key) ---
+# Deploy the contracts-library Settings UTxO and record script addresses.
+deploy-preprod treasury="": build
+    CARDANO_NETWORK=preprod just -f off-chain/Justfile settings-init {{treasury}}
+
+# Run the full stream lifecycle on Preprod and record every tx hash.
+smoke-preprod minutes="12": build
+    CARDANO_NETWORK=preprod just -f off-chain/Justfile smoke {{minutes}}
+
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
@@ -47,5 +67,6 @@ clean:
     just -f on-chain/Justfile clean
     just -f off-chain/Justfile clean
     just -f devnet/Justfile clean
+    just -f frontend/Justfile clean
     rm -f blueprint/plutus.json
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'

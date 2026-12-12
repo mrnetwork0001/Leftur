@@ -1,0 +1,20 @@
+# Frontend component (Vite + React + Tailwind) — the Leftur dApp.
+# Part of leftur. Consumes the off-chain SDK (../off-chain/dist) and the
+# deployment record (../deployments/<network>.json); run `just build` at the
+# root first, or use the root `just frontend`, which does both.
+
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+# Serve on http://localhost:5173 (Preprod by default; see .env.example).
+run: _install
+    npx vite --port 5173
+
+build: _install
+    @npm run --silent build
+
+test: _install
+    npx tsc -b
+
+clean:
+    @rm -rf node_modules dist
