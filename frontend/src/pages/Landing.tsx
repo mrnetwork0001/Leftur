@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Certificate } from "../components/Certificate";
 import { LogoMark, STACK, StackLogos } from "../components/StackLogos";
 import { Transcript } from "../components/Transcript";
@@ -7,6 +7,7 @@ import { demoStreams, useNow } from "../lib/streams";
 import { useWallet } from "../lib/wallet";
 import { isDeployed } from "../lib/deployment";
 import { YieldCalculator } from "./landing/YieldCalculator";
+import { CountUp, ScrollVest, useReveal } from "../lib/motion";
 
 // ---------------------------------------------------------------------------
 // Content
@@ -141,9 +142,12 @@ export function Landing() {
   const now = useNow(1000);
   const { deployment } = useWallet();
   const hero = demoStreams[0]!;
+  const root = useRef<HTMLDivElement>(null);
+  useReveal(root);
 
   return (
-    <>
+    <div ref={root}>
+      <ScrollVest />
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="grid-bg pointer-events-none absolute inset-0" />
@@ -186,10 +190,12 @@ export function Landing() {
 
       {/* Proof strip */}
       <div className="mx-auto max-w-page px-5">
-        <Glass className="grid grid-cols-2 divide-white/[0.06] md:grid-cols-4 md:divide-x">
+        <Glass rv="stagger" className="grid grid-cols-2 divide-white/[0.06] md:grid-cols-4 md:divide-x">
           {PROOF.map(([n, k, sub]) => (
             <div key={k} className="p-6">
-              <div className="num text-[34px] leading-none text-paper">{n}</div>
+              <div className="num text-[34px] leading-none text-paper">
+                <CountUp value={n} />
+              </div>
               <div className="mt-3 text-sm text-paper">{k}</div>
               <div className="mt-1 text-xs text-mute">{sub}</div>
             </div>
@@ -204,9 +210,9 @@ export function Landing() {
             Grants, contributor pay and team tokens sit in vesting contracts, illiquid until they unlock. The only way to
             get cash early is an off-chain deal that depends on trusting a stranger.
           </SectionHead>
-          <div className="grid gap-3">
+          <div className="grid gap-3" data-rv="stagger" data-from="right">
             {PEOPLE.map((p, i) => (
-              <Glass key={p.who} className="flex gap-5 p-5">
+              <Glass key={p.who} className="lift flex gap-5 p-5">
                 <span className="num pt-0.5 text-sm text-azure">0{i + 1}</span>
                 <div>
                   <div className="font-semibold text-paper">{p.who}</div>
@@ -224,11 +230,11 @@ export function Landing() {
           Each step is one transaction, and each is checked by a validator, not by this website.
         </SectionHead>
         <div className="mt-12 grid gap-6 lg:grid-cols-[1fr_1.05fr]">
-          <ol className="grid gap-3">
+          <ol className="flow grid gap-3" data-rv="stagger" data-from="left">
             {STEPS.map((s, i) => (
               <li key={s.title}>
-                <Glass className="grid grid-cols-[44px_1fr] gap-4 p-5">
-                  <span className="num grid h-10 w-10 place-items-center rounded-full border border-cobalt/40 bg-cobalt/10 text-sm text-azure">
+                <Glass className="lift grid grid-cols-[44px_1fr] gap-4 p-5">
+                  <span className="step-n num relative grid h-10 w-10 place-items-center rounded-full border border-cobalt/40 bg-cobalt/10 text-sm text-azure">
                     {i + 1}
                   </span>
                   <div>
@@ -242,7 +248,7 @@ export function Landing() {
               </li>
             ))}
           </ol>
-          <Glass lit className="h-fit overflow-hidden lg:sticky lg:top-24">
+          <Glass lit rv="rise" className="h-fit overflow-hidden lg:sticky lg:top-24">
             <GlassHead
               title="One stream, start to finish"
               meta="9 events · 3 refused"
@@ -262,7 +268,7 @@ export function Landing() {
         <SectionHead index="03" label="Rules" title="Three states decide" accent="who can do what.">
           A Position NFT is always in exactly one place: in a wallet, at the market, or burned.
         </SectionHead>
-        <Glass className="mt-12 overflow-x-auto">
+        <Glass rv="rise" className="mt-12 overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead>
               <tr className="border-b border-white/[0.06]">
@@ -283,7 +289,7 @@ export function Landing() {
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.05]">
+            <tbody className="divide-y divide-white/[0.05]" data-rv="stagger" data-from="left">
               {STATES.map((r) => (
                 <tr key={r.action}>
                   <td className="px-5 py-3.5 text-paper">{r.action}</td>
@@ -309,7 +315,9 @@ export function Landing() {
             Every listing on the exchange shows its discount to face value and the APY it implies, computed from the same
             linear unlock curve the vault enforces.
           </SectionHead>
-          <YieldCalculator />
+          <div data-rv="rise">
+            <YieldCalculator />
+          </div>
         </div>
       </Section>
 
@@ -319,21 +327,21 @@ export function Landing() {
           A refused trade is not an error message from our server. It is a transaction that cannot be built, because the
           ledger would reject it. Each line below is an Aiken test that tries the attack and must fail.
         </SectionHead>
-        <Glass className="mt-12 overflow-hidden">
+        <Glass rv="rise" className="mt-12 overflow-hidden">
           <div className="hidden grid-cols-[1.1fr_1fr_1fr] gap-6 border-b border-white/[0.06] px-5 py-3.5 md:grid">
             <span className="label">Attempt</span>
             <span className="label">Rule that stops it</span>
             <span className="label">Test</span>
           </div>
-          <ul className="divide-y divide-white/[0.05]">
+          <ul className="refusals divide-y divide-white/[0.05]" data-rv="stagger" data-from="left">
             {REFUSALS.map(([attempt, rule, test]) => (
               <li key={test} className="grid gap-2 px-5 py-4 md:grid-cols-[1.1fr_1fr_1fr] md:gap-6">
                 <span className="flex gap-3 text-paper">
-                  <span className="font-mono text-refused">✕</span>
+                  <span className="stamp-x inline-block font-mono text-refused">✕</span>
                   {attempt}
                 </span>
                 <span className="text-sm text-dim">{rule}</span>
-                <span className="truncate font-mono text-[11.5px] text-refused/80" title={test}>
+                <span className="test-name truncate font-mono text-[11.5px] text-refused/80" title={test}>
                   {test}
                 </span>
               </li>
@@ -354,24 +362,28 @@ export function Landing() {
           Two fees, both enforced on-chain and paid to the treasury address stored in the contracts-library Settings
           datum. Neither can be skipped by building the transaction by hand.
         </SectionHead>
-        <div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-rv="stagger">
           {FEES.map(([n, k, v, sub, body]) => (
-            <Glass key={k} className="flex flex-col p-6">
+            <Glass key={k} className="lift flex flex-col p-6">
               <div className="label">
                 <span className="text-azure">{n}</span> / {k}
               </div>
-              <div className="num mt-6 text-[38px] leading-none text-paper">{v}</div>
+              <div className="num mt-6 text-[38px] leading-none text-paper">
+                <CountUp value={v} />
+              </div>
               <div className="mt-2 text-sm text-dim">{sub}</div>
               <p className="mt-6 border-t border-white/[0.06] pt-4 text-[13px] leading-relaxed text-mute">{body}</p>
             </Glass>
           ))}
         </div>
-        <Glass className="mt-3 grid gap-6 p-6 md:grid-cols-[1fr_auto] md:items-center">
+        <Glass rv="rise" className="mt-3 grid gap-6 p-6 md:grid-cols-[1fr_auto] md:items-center">
           <p className="text-sm leading-relaxed text-dim">
             <span className="text-paper">Illustration, not a forecast:</span> 10M ADA of new streams a year earns 25,000 ADA
             in creation fees. If a quarter of them trade once, that adds 12,500 ADA in trade fees.
           </p>
-          <div className="num text-2xl text-azure">37,500 ADA / yr</div>
+          <div className="num text-2xl text-azure">
+            <CountUp value="37,500 ADA / yr" ms={1800} />
+          </div>
         </Glass>
       </Section>
 
@@ -381,7 +393,7 @@ export function Landing() {
           Leftur calls IOG's contracts-library unmodified for every unlock calculation, and keeps its own code to the
           Position NFT and the market.
         </SectionHead>
-        <div className="mt-12 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-12 grid gap-3 md:grid-cols-2 lg:grid-cols-4" data-rv="stagger">
           {(
             [
               [["contracts"], "contracts-library · vesting/linear", "Unlock maths, exact remainders, no merging of streams, datum immutability. Called unmodified on every claim."],
@@ -390,10 +402,10 @@ export function Landing() {
               [["mesh", "yaci"], "MeshJS · Yaci DevKit", "The SDK, CLI and this app share one transaction builder, tested end to end on a local devnet."],
             ] as [string[], string, string][]
           ).map(([logos, k, v]) => (
-            <Glass key={k} className="p-6">
+            <Glass key={k} className="lift p-6">
               <div className="flex items-center gap-2.5">
                 {logos.map((l) => (
-                  <span key={l} className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.04]">
+                  <span key={l} className="chip grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.04]">
                     <LogoMark item={STACK[l]!} size={22} />
                   </span>
                 ))}
@@ -408,12 +420,12 @@ export function Landing() {
       {/* 08 Today */}
       <Section id="status" className="!pt-0">
         <SectionHead index="08" label="Status" title="What runs today," accent="and what does not yet." />
-        <div className="mt-12 grid gap-3 md:grid-cols-2">
-          <Glass className="p-6">
+        <div className="mt-12 grid gap-3 md:grid-cols-2" data-rv="stagger">
+          <Glass className="lift p-6">
             <Pill tone="live" dot>
               Runs today
             </Pill>
-            <ul className="mt-5 space-y-3 text-sm text-dim">
+            <ul className="ticks mt-5 space-y-3 text-sm text-dim" data-rv="ticks">
               {[
                 "Create, claim, list, cancel, buy and final claim with burn, from this app or the CLI",
                 "ADA streams in the app; any native asset in the validators and SDK",
@@ -429,9 +441,9 @@ export function Landing() {
               ))}
             </ul>
           </Glass>
-          <Glass className="p-6">
+          <Glass className="lift p-6">
             <Pill tone="listed">Not yet</Pill>
-            <ul className="mt-5 space-y-3 text-sm text-dim">
+            <ul className="ticks mt-5 space-y-3 text-sm text-dim" data-rv="ticks">
               {[
                 "An audit. It is built on a beta library",
                 "Multi-asset bundles in the app (the validators already accept them)",
@@ -453,7 +465,7 @@ export function Landing() {
       <Section id="faq" className="!pt-0">
         <div className="grid gap-12 lg:grid-cols-[0.7fr_1.3fr]">
           <SectionHead label="Questions" title="Asked" accent="often." />
-          <Glass className="divide-y divide-white/[0.06]">
+          <Glass rv="stagger" className="divide-y divide-white/[0.06]">
             {FAQ.map(([q, a]) => (
               <Faq key={q} q={q} a={a} />
             ))}
@@ -463,15 +475,15 @@ export function Landing() {
 
       {/* Closing */}
       <Section className="!pt-0">
-        <Glass lit className="relative overflow-hidden px-6 py-16 text-center sm:px-12 sm:py-20">
-          <div className="pointer-events-none absolute inset-x-0 -top-24 mx-auto h-48 w-2/3 rounded-full bg-cobalt/25 blur-3xl" />
-          <Display className="relative text-[clamp(34px,5vw,64px)] leading-[1.02]" accent="liquid today.">
+        <Glass lit rv="head" className="relative overflow-hidden px-6 py-16 text-center sm:px-12 sm:py-20">
+          <div className="pointer-events-none absolute inset-x-0 -top-24 mx-auto h-48 w-2/3 rounded-full bg-cobalt/25 blur-3xl breathe" />
+          <Display className="relative text-[clamp(34px,5vw,64px)] leading-[1.02]" accent="liquid today." split>
             Your stream,
           </Display>
-          <p className="relative mx-auto mt-5 max-w-lg text-dim">
+          <p className="sub relative mx-auto mt-5 max-w-lg text-dim">
             Two minutes on Preprod with a burner wallet. Test ADA from the faucet, no extension, no real funds.
           </p>
-          <div className="relative mt-9 flex flex-wrap justify-center gap-3">
+          <div className="sub relative mt-9 flex flex-wrap justify-center gap-3">
             <Button to="/exchange" size="lg">
               Open the exchange
             </Button>
@@ -481,7 +493,7 @@ export function Landing() {
           </div>
         </Glass>
       </Section>
-    </>
+    </div>
   );
 }
 
