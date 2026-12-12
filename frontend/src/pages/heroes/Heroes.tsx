@@ -5,7 +5,8 @@ import { BrandMark, Button, Display } from "../../components/ui";
 import { demoStreams, useNow, type StreamView } from "../../lib/streams";
 import { claimable, fmtAmount, fmtPct, quote } from "../../lib/yield";
 import { motionOK } from "../../lib/motion";
-import "./heroes.css";
+import "../../components/hero-motion.css";
+import { AtomicSwap, Stage } from "../../components/AtomicSwap";
 
 // Hero options for the landing page, side by side, to choose one.
 // Every visual shares one motion language (heroes.css): a 9 s float with a
@@ -25,19 +26,6 @@ function useLoop(step: () => void, ms: number, held: RefObject<boolean>) {
     }, ms);
     return () => clearInterval(t);
   }, [ms, held]);
-}
-
-function Stage({ children, held }: { children: ReactNode; held?: RefObject<boolean> }) {
-  return (
-    <div
-      className="stage relative mx-auto w-full max-w-[520px]"
-      onMouseEnter={() => held && (held.current = true)}
-      onMouseLeave={() => held && (held.current = false)}
-    >
-      <div className="breathe pointer-events-none absolute -inset-10 rounded-full bg-cobalt/20 blur-3xl" />
-      <div className="float">{children}</div>
-    </div>
-  );
 }
 
 function HeroCopy() {
@@ -243,74 +231,6 @@ function Deck() {
   );
 }
 
-// ------------------------------------------------------ D: the atomic swap ---
-function Wallet({ who, before, after, side }: { who: string; before: ReactNode; after: ReactNode; side: "l" | "r" }) {
-  return (
-    <div className={`absolute top-[36%] w-[34%] rounded-[18px] bg-[#0b0f19] ${side === "l" ? "left-0" : "right-0"}`}>
-      <div className="land-pulse glass p-4">
-        <div className="label !text-[9.5px]">{who}</div>
-        <div className="relative mt-2 h-12">
-          <div className="before-swap absolute inset-0">{before}</div>
-          <div className="after-swap absolute inset-0">{after}</div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Swap() {
-  const v = LISTED[0]!;
-  const ask = v.listing!.ask.amount;
-  const fee = (ask * 5n) / 1000n;
-  const big = (t: ReactNode, sub: ReactNode) => (
-    <>
-      <div className="num text-[17px] leading-tight text-paper">{t}</div>
-      <div className="mt-0.5 font-mono text-[10px] text-mute">{sub}</div>
-    </>
-  );
-  return (
-    <Stage>
-      <div className="relative aspect-[5/4] w-full">
-        <Wallet
-          who="Seller"
-          side="l"
-          before={big("Position NFT", "locked stream")}
-          after={big(<span className="text-stream">+{fmtAmount(ask - fee, 6, 0)}</span>, "ADA, liquid today")}
-        />
-        <Wallet
-          who="Buyer"
-          side="r"
-          before={big(`${fmtAmount(ask, 6, 0)} ADA`, "ready to buy")}
-          after={big(<span className="text-azure">Position NFT</span>, "earns the discount")}
-        />
-        {/* the one transaction */}
-        <div className="tx-capsule absolute left-1/2 top-1/2 w-[30%] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-ink/80 px-3 py-3 text-center backdrop-blur">
-          <div className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-azure">1 transaction</div>
-          <div className="mt-1 font-mono text-[10px] text-mute">leftur_market · Buy</div>
-        </div>
-        {/* treasury */}
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 rounded-full border border-stream/25 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-stream">
-          Treasury · 0.5% = {fmtAmount(fee, 6, 1)} ADA
-        </div>
-        {/* moving parts */}
-        <div className="swap-nft absolute -translate-x-1/2 -translate-y-1/2">
-          <div className="grid h-11 w-11 place-items-center rounded-xl bg-paper shadow-[0_10px_30px_-8px_rgba(47,91,255,0.8)]">
-            <BrandMark className="h-6 w-6" fg="#10162a" />
-          </div>
-        </div>
-        <div className="swap-ada absolute -translate-x-1/2 -translate-y-1/2">
-          <div className="grid h-11 w-11 place-items-center rounded-full bg-cobalt font-mono text-[10px] font-bold tracking-wide text-white shadow-[0_10px_30px_-8px_rgba(47,91,255,0.9)]">
-            ADA
-          </div>
-        </div>
-        <div className="swap-fee absolute -translate-x-1/2 -translate-y-1/2">
-          <div className="h-3 w-3 rounded-full bg-stream shadow-[0_0_12px_rgba(121,212,192,0.9)]" />
-        </div>
-      </div>
-    </Stage>
-  );
-}
-
 // ------------------------------------------------------------------ page ---
 const OPTIONS: { id: string; name: string; line: string; visual: () => ReactNode }[] = [
   {
@@ -335,7 +255,7 @@ const OPTIONS: { id: string; name: string; line: string; visual: () => ReactNode
     id: "d",
     name: "Atomic swap",
     line: "One transaction: the NFT crosses to the buyer, the ADA to the seller, and the fee drops to the treasury.",
-    visual: () => <Swap />,
+    visual: () => <AtomicSwap />,
   },
 ];
 
