@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest";
 import { deserializeDatum, serializeData } from "@meshsdk/core";
 
 import {
+  certificateSvg,
   decodeListingDatum,
+  decodeOfferDatum,
   decodePositionDatum,
+  derivedName,
+  offerDatumData,
   decodeSettingsParams,
   hasBundledBlueprint,
   LefturContract,
@@ -30,7 +34,43 @@ describe("Position NFT naming (mirrors position_nft.position_name)", () => {
   });
 });
 
+describe("derived names (mirror position_nft.derived_name)", () => {
+  const ref = { txHash: "5eed".repeat(16), outputIndex: 3 };
+  it("is Blake2b-256 of tx id ++ output index (2 bytes) ++ index (1 byte)", () => {
+    // The devnet lifecycle proves these match the validator: a batch or a
+    // split mints under exactly these names or the transaction fails.
+    expect(derivedName(ref, 0)).toBe("1d126c89743a055e0b143e815c6a5e98d1b76720254f803b88070be6847b9f49");
+    expect(derivedName(ref, 1)).toBe("3e9001e3e3fd722e1fbe61c0db9eedf72424a237d369b3591f0f3a5fcfdd0218");
+  });
+  it("differs by reference and index, and rejects indexes above 255", () => {
+    expect(derivedName(ref, 0)).not.toBe(derivedName({ ...ref, outputIndex: 4 }, 0));
+    expect(() => derivedName(ref, 256)).toThrow();
+  });
+});
+
+describe("position certificate", () => {
+  it("is plain ASCII, so it encodes to base64 in any runtime", () => {
+    const svg = certificateSvg({ position: "ab".repeat(32), unit: "lovelace", total: 1_250_500_000n, end: 1_800_000_000_000 });
+    expect(svg).toMatch(/^[\x20-\x7e]+$/);
+    expect(svg).toContain("1,250.5 ADA");
+    expect(svg).toContain("2027-01-15");
+  });
+});
+
 describe("datum codecs round-trip", () => {
+  it("OfferDatum with and without expiry", () => {
+    for (const expiry of [null, 1_700_000_000_000]) {
+      const d = {
+        positionPolicy: "bb".repeat(28),
+        position: "aa".repeat(32),
+        bidder: ADDR,
+        offerUnit: "lovelace",
+        offerAmount: 400_000_000n,
+        expiry,
+      };
+      expect(decodeOfferDatum(cbor(offerDatumData(d)), 0)).toEqual(d);
+    }
+  });
   it("PositionDatum", () => {
     const d = {
       position: "03" + "aa".repeat(31),
@@ -91,6 +131,8 @@ describe.runIf(hasBundledBlueprint())("scripts", () => {
     const b = LefturContract.deriveScripts({ ...settings, policyId: "22".repeat(28) }, () => "addr");
     expect(a.vault.hash).toMatch(/^[0-9a-f]{56}$/);
     expect(a.market.hash).not.toBe(a.vault.hash);
+    expect(a.offer.hash).toMatch(/^[0-9a-f]{56}$/);
+    expect(new Set([a.vault.hash, a.market.hash, a.offer.hash]).size).toBe(3);
     expect(a.vault.hash).not.toBe(b.vault.hash);
   });
 });

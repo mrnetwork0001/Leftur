@@ -9,6 +9,9 @@ import {
   type ISubmitter,
   mConStr0,
   mConStr1,
+  mConStr2,
+  mConStr3,
+  metadata,
   mint,
   mNone,
   mOutputReference,
@@ -27,6 +30,8 @@ import {
   type UTxO,
   validity,
 } from "@meshsdk/core";
+
+import { blake2b } from "@noble/hashes/blake2b";
 
 import { bundledBlueprint } from "./blueprint.generated.js";
 import { feeOf, requiredRemainder } from "./pricing.js";
@@ -161,6 +166,94 @@ export function positionName(seed: { txHash: string; outputIndex: number }): str
   return seed.outputIndex.toString(16).padStart(2, "0") + seed.txHash.slice(0, 62);
 }
 
+const hexToBytes = (hex: string): Uint8Array => {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(2 * i, 2 * i + 2), 16);
+  return out;
+};
+const bytesToHex = (b: Uint8Array): string => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+
+/**
+ * Mirrors `position_nft.derived_name`: Blake2b-256 of the reference's tx id,
+ * its output index (two bytes, big endian) and `index` (one byte). Names the
+ * NFTs of a batch (`ref` is the seed) and of a split (`ref` is the vault UTxO).
+ */
+export function derivedName(ref: { txHash: string; outputIndex: number }, index: number): string {
+  if (index < 0 || index > 255) throw new Error("Derived index must be below 256");
+  if (ref.outputIndex < 0 || ref.outputIndex > 65_535) throw new Error("Output index out of range");
+  const preimage = ref.txHash + ref.outputIndex.toString(16).padStart(4, "0") + index.toString(16).padStart(2, "0");
+  return bytesToHex(blake2b(hexToBytes(preimage), { dkLen: 32 }));
+}
+
+/** The most streams one batch may open on-chain (`position_nft.max_batch`). */
+export const MAX_BATCH = 40;
+
+// ---------------------------------------------------------------------------
+// Position certificate (CIP-25 metadata, so wallets show the NFT as a card)
+// ---------------------------------------------------------------------------
+
+export type CertificateInfo = {
+  /** Position NFT asset name (hex). */
+  position: string;
+  unit: string;
+  total: bigint;
+  end: number;
+};
+
+const chunk64 = (text: string): string[] => text.match(/.{1,64}/g) ?? [];
+
+function certificateAmount(unit: string, total: bigint): string {
+  if (unit !== "lovelace") return `${total.toString()} units`;
+  const whole = total / 1_000_000n;
+  const frac = (total % 1_000_000n).toString().padStart(6, "0").replace(/0+$/, "");
+  return `${whole.toLocaleString("en-US")}${frac ? `.${frac}` : ""} ADA`;
+}
+
+/** The certificate image: a small self-contained SVG. */
+export function certificateSvg(c: CertificateInfo): string {
+  const date = new Date(c.end).toISOString().slice(0, 10);
+  const t = (y: number, fill: string, size: number, body: string, extra = "") =>
+    `<text x="40" y="${y}" fill="${fill}" font-family="monospace" font-size="${size}"${extra}>${body}</text>`;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">` +
+    `<rect width="400" height="400" rx="28" fill="#07090f"/>` +
+    `<rect x="14" y="14" width="372" height="372" rx="18" fill="none" stroke="#2f5bff" stroke-width="2"/>` +
+    t(76, "#8ea9ff", 18, "LEFTUR / POSITION") +
+    t(196, "#eceae4", 34, certificateAmount(c.unit, c.total), ` font-weight="700"`) +
+    t(232, "#79d4c0", 17, "vesting linearly") +
+    t(330, "#eceae4", 16, `fully unlocked ${date}`) +
+    t(356, "#8ea9ff", 13, `#${c.position.slice(0, 16)}`) +
+    `</svg>`
+  );
+}
+
+/**
+ * CIP-25 (label 721, version 2) metadata for freshly minted Position NFTs.
+ * Informational only: the validators never read it, and the amount shown is
+ * the stream's size at mint, not what is still locked.
+ */
+export function certificateMetadata(policy: string, certs: CertificateInfo[], withImage = true): TxPart {
+  const assets = new Map<Uint8Array, Record<string, string | string[]>>();
+  for (const c of certs) {
+    const entry: Record<string, string | string[]> = {
+      name: `Leftur Position #${c.position.slice(0, 8)}`,
+      description: "Vesting stream position. The holder claims what vests.",
+      amount: certificateAmount(c.unit, c.total),
+      unlocked: new Date(c.end).toISOString().slice(0, 10),
+    };
+    if (withImage) {
+      entry.mediaType = "image/svg+xml";
+      entry.image = chunk64(`data:image/svg+xml;base64,${btoa(certificateSvg(c))}`);
+    }
+    assets.set(hexToBytes(c.position), entry);
+  }
+  const value = new Map<unknown, unknown>([
+    [hexToBytes(policy), assets],
+    ["version", 2],
+  ]);
+  return metadata({ metadataLabel: 721, value: value as never });
+}
+
 // ---------------------------------------------------------------------------
 // Datums
 // ---------------------------------------------------------------------------
@@ -248,6 +341,42 @@ export function decodeListingDatum(cbor: string, networkId: number): ListingDatu
   };
 }
 
+export type OfferDatum = {
+  positionPolicy: string;
+  position: string;
+  bidder: string; // bech32
+  offerUnit: string;
+  offerAmount: bigint;
+  expiry: number | null;
+};
+
+export function offerDatumData(d: OfferDatum): Data {
+  const { policy, name } = splitUnit(d.offerUnit);
+  return mConStr0([
+    d.positionPolicy,
+    d.position,
+    addressToData(d.bidder),
+    policy,
+    name,
+    d.offerAmount,
+    d.expiry === null ? mNone() : mSome(BigInt(d.expiry)),
+  ]);
+}
+
+export function decodeOfferDatum(cbor: string, networkId: number): OfferDatum {
+  const j = deserializeDatum<PJ>(cbor);
+  const [positionPolicy, position, bidder, offerPolicy, offerName, offerAmount, expiry] = j.fields ?? [];
+  if (ctor(j) !== 0 || (j.fields ?? []).length !== 7) throw new Error("Not a Leftur offer datum");
+  return {
+    positionPolicy: bytes(positionPolicy),
+    position: bytes(position),
+    bidder: dataToAddress(bidder, networkId),
+    offerUnit: joinUnit(bytes(offerPolicy), bytes(offerName)),
+    offerAmount: int(offerAmount),
+    expiry: ctor(expiry) === 0 ? Number(int(expiry?.fields?.[0])) : null,
+  };
+}
+
 /** Leftur's parameters inside the Settings datum. */
 export type LefturParams = {
   paused: boolean;
@@ -298,6 +427,11 @@ const RECOVER = mConStr1([]);
 const BURN = mConStr1([]);
 const BUY = mConStr0([]);
 const CANCEL = mConStr1([]);
+const ACCEPT = mConStr0([]);
+const WITHDRAW = mConStr1([]);
+
+/** Lovelace we put in each half of a split, at least (covers the min-UTxO). */
+export const MIN_VAULT_LOVELACE = 2_000_000n;
 
 // ---------------------------------------------------------------------------
 // Contract
@@ -308,6 +442,7 @@ export type Script = { code: string; hash: string; address: string };
 export type LefturScripts = {
   vault: Script; // also the Position NFT policy: policyId === vault.hash
   market: Script;
+  offer: Script;
 };
 
 export type Stream = {
@@ -322,6 +457,14 @@ export type Stream = {
 export type Listing = {
   utxo: UTxO;
   datum: ListingDatum;
+  unit: string;
+  stream: Stream | undefined;
+};
+
+export type Offer = {
+  utxo: UTxO;
+  datum: OfferDatum;
+  /** Position NFT unit the offer is for. */
   unit: string;
   stream: Stream | undefined;
 };
@@ -375,7 +518,7 @@ export class LefturContract {
       const code = applyParamsToScript(findValidator(bp, suffix), [settings.policyId, settings.tokenName]);
       return { code, hash: resolveScriptHash(code, LANGUAGE_VERSION), address: addressOf(code) };
     };
-    return { vault: make("vault.spend"), market: make("market.spend") };
+    return { vault: make("vault.spend"), market: make("market.spend"), offer: make("offer.spend") };
   }
 
   get positionPolicy(): string {
@@ -456,6 +599,40 @@ export class LefturContract {
     return all.find((l) => l.utxo.input.txHash === txHash);
   }
 
+  /** Every open offer for a position of this vault, joined with its stream. */
+  async fetchOffers(): Promise<Offer[]> {
+    const [utxos, streams] = await Promise.all([
+      this.provider.fetchAddressUTxOs(this.scripts.offer.address),
+      this.fetchStreams(),
+    ]);
+    const offers: Offer[] = [];
+    for (const utxo of utxos) {
+      if (!utxo.output.plutusData) continue;
+      let datum: OfferDatum;
+      try {
+        datum = decodeOfferDatum(utxo.output.plutusData, this.networkId);
+      } catch {
+        continue;
+      }
+      if (datum.positionPolicy !== this.positionPolicy || datum.offerAmount <= 0n) continue;
+      // Only offers that really hold what they promise.
+      const held = BigInt(utxo.output.amount.find((a) => a.unit === datum.offerUnit)?.quantity ?? "0");
+      if (held < datum.offerAmount) continue;
+      offers.push({
+        utxo,
+        datum,
+        unit: this.positionPolicy + datum.position,
+        stream: streams.find((s) => s.datum.position === datum.position),
+      });
+    }
+    return offers;
+  }
+
+  /** The offer UTxO created by `txHash`. */
+  async offerFromTx(txHash: string): Promise<Offer | undefined> {
+    return (await this.fetchOffers()).find((o) => o.utxo.input.txHash === txHash);
+  }
+
   // ---- builders ------------------------------------------------------------
 
   /**
@@ -522,8 +699,285 @@ export class LefturContract {
         }),
       );
     }
+    parts.push(
+      certificateMetadata(this.positionPolicy, [{ position, unit: input.unit, total: input.amount, end: input.end }]),
+    );
     const built = await this.builder.build(parts, { payer: wallet });
     return { built, position, unit };
+  }
+
+  /**
+   * Open several streams in one transaction (a payroll run): one Position NFT
+   * per stream, each sent to its recipient, and one creation-fee payment per
+   * asset covering all of them.
+   */
+  async createStreams(
+    inputs: CreateStreamInput[],
+  ): Promise<{ built: BuiltTx; positions: string[]; units: string[] }> {
+    const wallet = this.requireWallet();
+    if (inputs.length < 1 || inputs.length > MAX_BATCH) {
+      throw new Error(`A batch opens between 1 and ${MAX_BATCH} streams`);
+    }
+    const { utxos, changeAddress } = await this.builder.readPayer(wallet);
+    const seed = utxos[0];
+    if (!seed) throw new Error("No usable UTxO in the wallet to seed the Position NFTs");
+    const seedRef = { txHash: seed.txHash, outputIndex: seed.outputIndex };
+    const seedData = mOutputReference(seedRef.txHash, seedRef.outputIndex);
+    const { utxo: settingsUtxo, params } = await this.fetchParams();
+    if (params.paused) throw new Error("The protocol is paused");
+    const locker = paymentKeyHash(changeAddress);
+
+    const positions = inputs.map((_, i) => derivedName(seedRef, i));
+    const minted: Record<string, bigint> = {};
+    const fees: Record<string, bigint> = {};
+    const outputs: TxPart[] = [];
+    inputs.forEach((input, i) => {
+      const position = positions[i]!;
+      const datum: PositionDatum = {
+        position,
+        beneficiaryScript: this.positionPolicy,
+        lockerKeyHash: locker,
+        bundle: [{ unit: input.unit, total: input.amount }],
+        start: input.start,
+        end: input.end,
+        recovery: input.recovery ?? input.end + 90 * DAY,
+      };
+      if (!(datum.start < datum.end && datum.end < datum.recovery)) {
+        throw new Error(`Stream ${i + 1}: schedule must satisfy start < end < recovery`);
+      }
+      if (input.amount <= 0n) throw new Error(`Stream ${i + 1}: amount must be positive`);
+      minted[position] = 1n;
+      fees[input.unit] = (fees[input.unit] ?? 0n) + feeOf(input.amount, params.createFeeBps);
+      outputs.push(
+        output({
+          address: this.scripts.vault.address,
+          value: input.unit === "lovelace" ? { lovelace: input.amount } : { [input.unit]: input.amount },
+          datum: { type: "inline", data: positionDatumData(datum) },
+          label: `vault-${i}`,
+        }),
+        output({
+          address: input.recipient ?? changeAddress,
+          value: { [this.positionPolicy + position]: 1n },
+          label: `position-${i}`,
+        }),
+      );
+    });
+
+    const parts: TxPart[] = [
+      spend.pubKey({ utxo: seed, label: "seed" }),
+      referenceInput({ utxo: settingsUtxo, label: "settings" }),
+      mint.plutus({
+        script: this.script(this.scripts.vault),
+        redeemer: {
+          data: (tx) => mConStr2([seedData, inputs.map((_, i) => BigInt(tx.output(`vault-${i}`)))]),
+        },
+        assets: minted,
+      }),
+      ...outputs,
+    ];
+    for (const [unit, fee] of Object.entries(fees)) {
+      if (fee <= 0n) continue;
+      parts.push(
+        output({
+          address: params.treasury,
+          value: this.payment(unit, fee),
+          datum: { type: "inline", data: seedData },
+          label: `fee-${unit}`,
+        }),
+      );
+    }
+    // The vault script travels in the transaction, so room is tight: a batch
+    // carries the certificate text, and the picture only when it is small.
+    parts.push(
+      certificateMetadata(
+        this.positionPolicy,
+        inputs.map((input, i) => ({ position: positions[i]!, unit: input.unit, total: input.amount, end: input.end })),
+        inputs.length <= 2,
+      ),
+    );
+    const built = await this.builder.build(parts, { payer: wallet });
+    return { built, positions, units: positions.map((p) => this.positionPolicy + p) };
+  }
+
+  /**
+   * Split a position in two (to sell part of a stream): the Position NFT is
+   * burned and two new ones minted, each controlling a vault with the same
+   * schedule. `firstTotal` is the first part's share of the first bundle
+   * asset's scheduled total; what is still locked is shared in proportion.
+   */
+  async split(
+    stream: Stream,
+    firstTotal: bigint,
+  ): Promise<{ built: BuiltTx; positions: [string, string]; units: [string, string] }> {
+    const wallet = this.requireWallet();
+    const { utxos, changeAddress } = await this.builder.readPayer(wallet);
+    const nftUtxo = utxos.find((u) => holds(u.value, stream.unit));
+    if (!nftUtxo) throw new Error("This wallet does not hold the stream's Position NFT");
+    const d = stream.datum;
+    const whole = d.bundle[0]!.total;
+    if (firstTotal <= 0n || firstTotal >= whole) throw new Error("The split amount must be between 0 and the stream's total");
+
+    const ref = stream.utxo.input;
+    const names: [string, string] = [derivedName(ref, 0), derivedName(ref, 1)];
+    const bundles: [VestedAsset[], VestedAsset[]] = [[], []];
+    const values: [Record<string, bigint>, Record<string, bigint>] = [{}, {}];
+    for (const a of d.bundle) {
+      const first = (a.total * firstTotal) / whole;
+      if (first <= 0n || first >= a.total) throw new Error("That split leaves one part with nothing");
+      const locked = stream.locked[a.unit] ?? 0n;
+      const firstLocked = (locked * first) / a.total;
+      bundles[0].push({ unit: a.unit, total: first });
+      bundles[1].push({ unit: a.unit, total: a.total - first });
+      values[0][a.unit] = firstLocked;
+      values[1][a.unit] = locked - firstLocked;
+    }
+    const partOutputs = ([0, 1] as const).map((i) => {
+      const value: Record<string, bigint> = {};
+      for (const [unit, q] of Object.entries(values[i])) if (q > 0n) value[unit] = q;
+      if ((value.lovelace ?? 0n) < MIN_VAULT_LOVELACE) value.lovelace = MIN_VAULT_LOVELACE;
+      return output({
+        address: stream.utxo.output.address,
+        value,
+        datum: { type: "inline", data: positionDatumData({ ...d, position: names[i], bundle: bundles[i] }) },
+        label: `part-${i}`,
+      });
+    });
+
+    const parts: TxPart[] = [
+      spend.plutus({
+        utxo: stream.utxo,
+        script: this.script(this.scripts.vault),
+        redeemer: { data: (tx) => mConStr2([BigInt(tx.output("part-0")), BigInt(tx.output("part-1"))]) },
+        label: "vault",
+      }),
+      spend.pubKey({ utxo: nftUtxo, label: "position" }),
+      mint.plutus({
+        script: this.script(this.scripts.vault),
+        redeemer: { data: mConStr3([mOutputReference(ref.txHash, ref.outputIndex)]) },
+        assets: { [d.position]: -1n, [names[0]]: 1n, [names[1]]: 1n },
+      }),
+      ...partOutputs,
+      output({
+        address: changeAddress,
+        value: { [this.positionPolicy + names[0]]: 1n, [this.positionPolicy + names[1]]: 1n },
+        label: "positions",
+      }),
+      certificateMetadata(
+        this.positionPolicy,
+        ([0, 1] as const).map((i) => ({
+          position: names[i],
+          unit: bundles[i][0]!.unit,
+          total: bundles[i][0]!.total,
+          end: d.end,
+        })),
+      ),
+    ];
+    const built = await this.builder.build(parts, { payer: wallet });
+    return {
+      built,
+      positions: names,
+      units: [this.positionPolicy + names[0], this.positionPolicy + names[1]],
+    };
+  }
+
+  /** Bid for a Position NFT: lock `offerAmount` that its holder may take. */
+  async makeOffer(input: {
+    position: string;
+    offerUnit: string;
+    offerAmount: bigint;
+    expiry?: number | null;
+  }): Promise<BuiltTx> {
+    const wallet = this.requireWallet();
+    const { changeAddress } = await this.builder.readPayer(wallet);
+    if (input.offerAmount <= 0n) throw new Error("Offer must be positive");
+    if (input.offerUnit === "lovelace" && input.offerAmount < 2n * MIN_OUTPUT_LOVELACE) {
+      throw new Error("An ADA offer must be at least 3 ADA");
+    }
+    const datum: OfferDatum = {
+      positionPolicy: this.positionPolicy,
+      position: input.position,
+      bidder: changeAddress,
+      offerUnit: input.offerUnit,
+      offerAmount: input.offerAmount,
+      expiry: input.expiry ?? null,
+    };
+    return this.builder.build(
+      [
+        output({
+          address: this.scripts.offer.address,
+          value: input.offerUnit === "lovelace" ? { lovelace: input.offerAmount } : { [input.offerUnit]: input.offerAmount },
+          datum: { type: "inline", data: offerDatumData(datum) },
+          label: "offer",
+        }),
+      ],
+      { payer: wallet },
+    );
+  }
+
+  /**
+   * As the Position NFT's holder, accept an offer: the NFT goes to the
+   * bidder, the fee to the treasury, the rest of the offer to this wallet.
+   */
+  async acceptOffer(offer: Offer, now: number): Promise<{ built: BuiltTx; fee: bigint }> {
+    const wallet = this.requireWallet();
+    const { utxos } = await this.builder.readPayer(wallet);
+    const nftUtxo = utxos.find((u) => holds(u.value, offer.unit));
+    if (!nftUtxo) throw new Error("This wallet does not hold the Position NFT the offer is for");
+    const { utxo: settingsUtxo, params } = await this.fetchParams();
+    if (params.paused) throw new Error("The protocol is paused");
+    const d = offer.datum;
+    const fee = feeOf(d.offerAmount, params.tradeFeeBps);
+    const tag = mOutputReference(offer.utxo.input.txHash, offer.utxo.input.outputIndex);
+
+    const until = d.expiry !== null ? Math.min(d.expiry - 1_000, now + 10 * 60_000) : null;
+    if (until !== null && until <= now) throw new Error("This offer has expired");
+
+    const parts: TxPart[] = [
+      spend.plutus({
+        utxo: offer.utxo,
+        script: this.script(this.scripts.offer),
+        redeemer: { data: ACCEPT },
+        label: "offer",
+      }),
+      spend.pubKey({ utxo: nftUtxo, label: "position" }),
+      referenceInput({ utxo: settingsUtxo, label: "settings" }),
+      output({
+        address: d.bidder,
+        value: { [offer.unit]: 1n },
+        datum: { type: "inline", data: tag },
+        label: "bidder",
+      }),
+      validity(until !== null ? { from: now, until } : { from: now }),
+    ];
+    if (fee > 0n) {
+      parts.push(
+        output({
+          address: params.treasury,
+          value: this.payment(d.offerUnit, fee),
+          datum: { type: "inline", data: tag },
+          label: "fee",
+        }),
+      );
+    }
+    const built = await this.builder.build(parts, { payer: wallet });
+    return { built, fee };
+  }
+
+  /** As the bidder, take an offer back. */
+  async withdrawOffer(offer: Offer): Promise<BuiltTx> {
+    const wallet = this.requireWallet();
+    return this.builder.build(
+      [
+        spend.plutus({
+          utxo: offer.utxo,
+          script: this.script(this.scripts.offer),
+          redeemer: { data: WITHDRAW },
+          label: "offer",
+        }),
+        guard.pubKey({ address: offer.datum.bidder }),
+      ],
+      { payer: wallet },
+    );
   }
 
   /**
@@ -629,7 +1083,9 @@ export class LefturContract {
     const { utxo: settingsUtxo, params } = await this.fetchParams();
     if (params.paused) throw new Error("The protocol is paused");
     const d = listing.datum;
-    const fee = feeOf(d.askAmount, params.tradeFeeBps);
+    // A seller who is the treasury is paid the whole ask in one output.
+    const sameParty = d.seller === params.treasury;
+    const fee = sameParty ? 0n : feeOf(d.askAmount, params.tradeFeeBps);
     const tag = mOutputReference(listing.utxo.input.txHash, listing.utxo.input.outputIndex);
 
     // An expiring listing needs a finite upper bound before the deadline.
