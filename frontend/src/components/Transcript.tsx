@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useInView } from "../lib/motion";
 
 // An event log of one stream's life. Refusals are first-class rows: each names
 // the validator rule that stopped the transaction and the test that proves it.
@@ -30,15 +31,17 @@ const MARK: Record<Event["outcome"], string> = {
 };
 
 export function Transcript({ events = LIFECYCLE_EVENTS, animate = true }: { events?: Event[]; animate?: boolean }) {
+  // The log starts printing when it scrolls into view, not on page load.
+  const [ref, seen] = useInView<HTMLOListElement>();
   const [shown, setShown] = useState(animate ? 1 : events.length);
   useEffect(() => {
-    if (!animate) return;
+    if (!animate || !seen) return;
     const t = setInterval(() => setShown((n) => (n >= events.length ? n : n + 1)), 700);
     return () => clearInterval(t);
-  }, [animate, events.length]);
+  }, [animate, seen, events.length]);
 
   return (
-    <ol className="divide-y divide-white/[0.05]">
+    <ol ref={ref} className="divide-y divide-white/[0.05]">
       {events.slice(0, shown).map((e, i) => (
         <li key={i} className="grid animate-rise grid-cols-[18px_1fr_auto] items-start gap-3 px-5 py-3">
           <span className={`pt-px font-mono text-sm ${MARK[e.outcome]}`}>{e.outcome === "refused" ? "✕" : "✳"}</span>
