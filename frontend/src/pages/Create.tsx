@@ -10,6 +10,7 @@ import {
   balanceOf,
   cleanAmount,
   createFee,
+  feePaid,
   fmtUnits,
   heldOrAda,
   minLock,
@@ -113,6 +114,8 @@ export function Create() {
               hint={
                 <>
                   Creation fee 0.25%: {show(f.fee)} to the treasury, on top of the amount.
+                  {feePaid(unit, f.fee) > f.fee &&
+                    " An ADA output cannot hold less than 1.5 ADA, so on this amount the fee is paid as 1.5 ADA."}
                   {!isAda &&
                     " A token vault also holds a small ADA deposit (the ledger minimum for the output). You pay it now and whoever makes the final claim receives it."}
                 </>
@@ -130,7 +133,7 @@ export function Create() {
                 </span>
               </div>
             </Field>
-            <Field label="Duration">
+            <Field label="Duration" group>
               <Segmented<Preset>
                 value={preset}
                 onChange={choose}

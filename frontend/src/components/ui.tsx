@@ -431,13 +431,25 @@ export function Segmented<T extends string>({
   );
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+export function Field({
+  label,
+  hint,
+  children,
+  group = false,
+}: {
+  label: string;
+  hint?: ReactNode;
+  children: ReactNode;
+  /** A set of buttons, not one input: a <label> would send a click on the caption to the first button. */
+  group?: boolean;
+}) {
+  const Tag = group ? "div" : "label";
   return (
-    <label className="block">
+    <Tag className="block" role={group ? "group" : undefined} aria-label={group ? label : undefined}>
       <span className="label">{label}</span>
       <div className="mt-2">{children}</div>
       {hint && <span className="mt-1.5 block text-xs text-mute">{hint}</span>}
-    </label>
+    </Tag>
   );
 }
 

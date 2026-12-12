@@ -12,6 +12,7 @@ import {
   balanceOf,
   cleanAmount,
   createFee,
+  feePaid,
   fmtUnits,
   heldOrAda,
   minLock,
@@ -132,15 +133,17 @@ export function Payroll() {
     const total = ready.reduce((sum, c) => sum + c.units, 0n);
     // One treasury payment, the sum of each stream's fee rounded down (as the validator computes it).
     const fee = ready.reduce((sum, c) => sum + createFee(c.units), 0n);
+    // A small ADA fee is paid as a 1.5 ADA output (the ledger minimum).
+    const paid = feePaid(unit, fee);
     const balance = balanceOf(unit, assets);
     let problem: string | null = null;
     if (checked.some((c) => c.error)) problem = "Fix the rows marked in red.";
     else if (checked.some((c) => c.blank)) problem = "Fill in or remove the empty rows.";
     else if (!(e > s)) problem = "The end must be after the start.";
-    else if (balance !== null && total + fee > balance) {
-      problem = `This wallet holds ${fmtUnits(balance, asset.decimals)} ${asset.ticker}. The run needs ${fmtUnits(total + fee, asset.decimals)} ${asset.ticker}${isAda ? " plus network fees and deposits" : ""}.`;
+    else if (balance !== null && total + paid > balance) {
+      problem = `This wallet holds ${fmtUnits(balance, asset.decimals)} ${asset.ticker}. The run needs ${fmtUnits(total + paid, asset.decimals)} ${asset.ticker}${isAda ? " plus network fees and deposits" : ""}.`;
     }
-    return { s, e, checked, ready, total, fee, problem, valid: problem === null && ready.length > 0 };
+    return { s, e, checked, ready, total, fee, paid, problem, valid: problem === null && ready.length > 0 };
   }, [rows, start, end, unit, isAda, asset.decimals, asset.ticker, assets]);
 
   const submit = async () => {
@@ -178,7 +181,7 @@ export function Payroll() {
           <div className="space-y-6 p-5 sm:p-6">
             <AssetPicker value={unit} onChange={pick} assets={assets} connected={connected} />
 
-            <Field label="Duration">
+            <Field label="Duration" group>
               <Segmented<Preset>
                 value={preset}
                 onChange={choose}
@@ -342,8 +345,15 @@ export function Payroll() {
               items={[
                 { label: "Streams", value: n, mono: true },
                 { label: "Total locked", value: show(f.total), mono: true },
-                { label: "Creation fee 0.25%", value: `${show(f.fee)}, one payment to the treasury`, mono: true },
-                { label: "You send", value: show(f.total + f.fee), mono: true },
+                {
+                  label: "Creation fee 0.25%",
+                  value:
+                    f.paid > f.fee
+                      ? `${show(f.fee)}, paid as ${show(f.paid)}: an ADA output cannot hold less than 1.5 ADA`
+                      : `${show(f.fee)}, one payment to the treasury`,
+                  mono: true,
+                },
+                { label: "You send", value: show(f.total + f.paid), mono: true },
               ]}
             />
             <p className="border-t border-white/[0.06] px-5 py-4 text-xs leading-relaxed text-mute">

@@ -111,6 +111,14 @@ export function fmtUnits(v: bigint, decimals: number): string {
 /** Creation fee on one stream, rounded down as the validator does. */
 export const createFee = (amount: bigint) => (amount * CREATE_FEE_BPS) / 10_000n;
 
+/**
+ * What the treasury output actually holds: an ADA output cannot be smaller than
+ * the 1.5 ADA the SDK puts in every payment, so a smaller ADA fee is paid as 1.5 ADA.
+ */
+export const MIN_FEE_OUTPUT = 1_500_000n;
+export const feePaid = (unit: string, fee: bigint) =>
+  unit === ADA && fee > 0n && fee < MIN_FEE_OUTPUT ? MIN_FEE_OUTPUT : fee;
+
 /** Smallest amount one stream may lock: 2 ADA, or 1 unit of a token. */
 export const minLock = (unit: string) => (unit === ADA ? 2_000_000n : 1n);
 
