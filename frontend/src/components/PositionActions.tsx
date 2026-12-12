@@ -25,8 +25,14 @@ export function ClaimButton({ view, now, className = "" }: { view: StreamView; n
       >
         {final
           ? "Claim everything and burn the NFT"
-          : `Claim ${fmtAmount(c, view.asset.decimals)} ${view.asset.ticker}`}
+          : `Claim about ${fmtAmount(c, view.asset.decimals)} ${view.asset.ticker}`}
       </Button>
+      {!final && c > 0n && state.kind === "idle" && (
+        <p className="mt-2 text-xs leading-relaxed text-mute">
+          The amount is set by the chain's clock when the transaction is built. It runs a little behind yours, so the
+          claim can pay slightly less than shown; the rest stays claimable.
+        </p>
+      )}
       <TxStatus state={state} />
     </div>
   );
