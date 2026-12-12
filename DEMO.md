@@ -1,8 +1,9 @@
 # Leftur in five minutes
 
 A walkthrough of the whole Leftur lifecycle on Cardano Preprod in the browser:
-create a stream, claim from it, list it, and buy it from a second wallet. No
-browser extension is needed.
+create a stream, claim from it, list it, and buy it from a second wallet,
+then payroll, partial sales, offers and the attack lab. No browser extension
+is needed.
 
 ## 1. Start the app (about 1 minute)
 
@@ -74,6 +75,31 @@ One transaction then:
 The stream now appears under **My streams** in the buyer's window. Once it has
 fully vested, **Claim everything and burn the NFT** empties the vault and burns
 the NFT.
+
+## 6. More to try
+
+Each of these is one transaction, and each is covered by the devnet test.
+
+- **Payroll** (`/payroll`). Paste a few `address,amount` lines, pick a
+  schedule, and sign once. Every recipient gets their own stream and Position
+  NFT, with a single creation-fee payment.
+- **Sell part of a stream.** On a stream you hold (in **My streams** or on its
+  page), open **Split to sell a part**, choose a share, and sign. You get two
+  Position NFTs. List one and keep the other.
+- **Offers.** On any stream's page, a wallet that does not hold it can place
+  an offer with an expiry. The holder sees the offer with what they would
+  receive, and accepts in one transaction. The bidder can withdraw at any
+  time.
+- **A token stream.** On **Create**, the asset picker lists the native tokens
+  in your wallet next to ADA.
+- **Revenue** (`/revenue`). The fees the treasury has earned, read from the
+  chain, with the transaction behind each one.
+- **Attack lab** (`/attacks`). Pick a live listing or offer and run the
+  attacks from `SECURITY.md` against it. Each attack is built for real and
+  evaluated against the deployed validator; nothing is signed or submitted.
+- **Your wallet.** The Position NFT carries a small on-chain picture and its
+  terms as CIP-25 metadata, so wallets that show NFTs display it as a
+  certificate.
 
 ## From the command line
 
