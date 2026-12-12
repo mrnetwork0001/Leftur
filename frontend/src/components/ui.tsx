@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { config, explorer } from "../lib/config";
 
@@ -37,13 +37,22 @@ export function Glass({
   className = "",
   lit = false,
   as: Tag = "div",
+  rv,
+  from,
 }: {
   children: ReactNode;
   className?: string;
   lit?: boolean;
   as?: "div" | "section" | "article" | "aside";
+  /** Scroll reveal (landing page): see lib/motion.tsx. */
+  rv?: "rise" | "stagger" | "head";
+  from?: "left" | "right";
 }) {
-  return <Tag className={cx("glass", lit && "lit", className)}>{children}</Tag>;
+  return (
+    <Tag className={cx("glass", lit && "lit", className)} data-rv={rv} data-from={from}>
+      {children}
+    </Tag>
+  );
 }
 
 export function GlassHead({ title, meta, right }: { title: ReactNode; meta?: ReactNode; right?: ReactNode }) {
@@ -155,31 +164,51 @@ export function Eyebrow({ index, children }: { index?: string; children: ReactNo
   return (
     <p className="label flex items-center gap-3">
       {index && <span className="text-azure">{index}</span>}
-      {index && <span className="h-px w-6 bg-white/15" />}
+      {index && <span className="eb-line h-px w-6 bg-white/15" />}
       <span>{children}</span>
     </p>
   );
 }
 
-/** Headline with an optional italic serif accent, the house style. */
+/** Split a string headline into words, each in its own line mask (for the rise-in reveal). */
+function words(node: ReactNode, from = 0): ReactNode {
+  if (typeof node !== "string") return node;
+  return node
+    .split(/(\s+)/)
+    .filter(Boolean)
+    .map((w, i) =>
+      /^\s+$/.test(w) ? (
+        w
+      ) : (
+        <span key={i} className="rw">
+          <span style={{ "--w": from + i / 2 } as CSSProperties}>{w}</span>
+        </span>
+      ),
+    );
+}
+
+/** Headline with an optional italic serif accent, the house style. `split` wraps words for the reveal. */
 export function Display({
   children,
   accent,
   className = "",
   as: Tag = "h2",
+  split = false,
 }: {
   children: ReactNode;
   accent?: ReactNode;
   className?: string;
   as?: "h1" | "h2" | "h3";
+  split?: boolean;
 }) {
+  const n = typeof children === "string" ? children.split(/\s+/).length : 1;
   return (
     <Tag className={cx("font-semibold tracking-[-0.03em] text-paper", className)}>
-      {children}
+      {split ? words(children) : children}
       {accent && (
         <>
           {" "}
-          <em className="font-display font-normal italic tracking-normal text-azure">{accent}</em>
+          <em className="font-display font-normal italic tracking-normal text-azure">{split ? words(accent, n) : accent}</em>
         </>
       )}
     </Tag>
@@ -202,12 +231,12 @@ export function SectionHead({
   id?: string;
 }) {
   return (
-    <div className="max-w-3xl" id={id}>
+    <div className="sec-head max-w-3xl" id={id} data-rv="head">
       <Eyebrow index={index}>{label}</Eyebrow>
-      <Display className="mt-5 text-[clamp(28px,3.6vw,46px)] leading-[1.05]" accent={accent}>
+      <Display className="mt-5 text-[clamp(28px,3.6vw,46px)] leading-[1.05]" accent={accent} split>
         {title}
       </Display>
-      {children && <div className="mt-5 text-[16px] leading-relaxed text-dim">{children}</div>}
+      {children && <div className="sub mt-5 text-[16px] leading-relaxed text-dim">{children}</div>}
     </div>
   );
 }
