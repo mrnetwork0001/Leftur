@@ -19,7 +19,7 @@ import {
 } from "../components/ui";
 import { useHoldings } from "../lib/holdings";
 import { useOffers } from "../lib/offers";
-import { findDemo, useNow, useStreams } from "../lib/streams";
+import { findDemo, useNow, useStreams, type StreamView } from "../lib/streams";
 import { useWallet } from "../lib/wallet";
 import { claimable, fmtAmount, fmtDuration, fmtPct, quote, vestedQuantity } from "../lib/yield";
 import { BuyDialog } from "./BuyDialog";
@@ -36,7 +36,8 @@ export function StreamPage() {
   const { address, holdings } = useHoldings();
   const { offers, byUnit, error: offersError } = useOffers();
   const now = useNow(1000);
-  const [buying, setBuying] = useState(false);
+  // The listing as it was when the dialog opened: it stays up to show the confirmation after the listing is gone.
+  const [buying, setBuying] = useState<StreamView | null>(null);
 
   const view = id.startsWith("demo-") ? findDemo(id) : streams?.find((s) => s.id === id);
 
@@ -125,7 +126,7 @@ export function StreamPage() {
                       </>
                     )}
                   </p>
-                  <Button className="w-full" onClick={() => setBuying(true)}>
+                  <Button className="w-full" onClick={() => setBuying(view)}>
                     Buy this stream
                   </Button>
                 </>
@@ -167,7 +168,7 @@ export function StreamPage() {
                 </p>
               )}
               {view.demo && view.state === "listed" && (
-                <Button className="w-full" onClick={() => setBuying(true)}>
+                <Button className="w-full" onClick={() => setBuying(view)}>
                   Preview the purchase
                 </Button>
               )}
@@ -256,7 +257,7 @@ export function StreamPage() {
         </div>
       </div>
 
-      {buying && view.listing && <BuyDialog view={view} now={now} feeBps={feeBps} onClose={() => setBuying(false)} />}
+      {buying && <BuyDialog view={buying} now={now} feeBps={feeBps} onClose={() => setBuying(null)} />}
     </div>
   );
 }

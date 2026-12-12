@@ -5,6 +5,7 @@ import type { StreamView } from "../lib/streams";
 import { fmtAmount, fmtPct, quote } from "../lib/yield";
 import { useWallet } from "../lib/wallet";
 import { config } from "../lib/config";
+import { MIN_FEE_OUTPUT } from "../lib/offers";
 
 /** Review and confirm an atomic purchase of a listed Position NFT. */
 export function BuyDialog({ view, now, feeBps, onClose }: { view: StreamView; now: number; feeBps: number; onClose: () => void }) {
@@ -12,6 +13,13 @@ export function BuyDialog({ view, now, feeBps, onClose }: { view: StreamView; no
   const { state, run } = useTx();
   const l = view.listing!;
   const fee = (l.ask.amount * BigInt(feeBps)) / 10_000n;
+  // An ADA output cannot be smaller than the 1.5 ADA the SDK puts in every payment, so on
+  // small ADA asks the treasury (or seller) output is raised and the buyer pays the difference.
+  const floor = (v: bigint) => (l.ask.unit === "lovelace" && v > 0n && v < MIN_FEE_OUTPUT ? MIN_FEE_OUTPUT : v);
+  const toSeller = floor(l.ask.amount - fee);
+  const toTreasury = floor(fee);
+  const total = toSeller + toTreasury;
+  const raised = total > l.ask.amount;
   const q = l.sameAsset ? quote(view.stream, Number(l.ask.amount), now) : null;
   const canBuy = Boolean(l.live && leftur && provider && connection.kind !== "none");
   const ask = (v: bigint) => `${fmtAmount(v, l.ask.decimals)} ${l.ask.ticker}`;
@@ -32,14 +40,21 @@ export function BuyDialog({ view, now, feeBps, onClose }: { view: StreamView; no
             wallet. If any part is missing, the transaction cannot be built.
           </p>
           <dl className="mt-6 space-y-2.5 rounded-2xl border border-white/[0.06] bg-ink/60 p-4 text-sm">
-            <Row k="You pay" v={ask(l.ask.amount)} />
-            <Row k="Seller receives" v={ask(l.ask.amount - fee)} />
-            <Row k={`Treasury fee, ${feeBps / 100}%`} v={ask(fee)} />
+            <Row k="You pay" v={ask(total)} />
+            <Row k="Seller receives" v={ask(toSeller)} />
+            <Row k={raised ? "Treasury fee, 1.5 ADA minimum" : `Treasury fee, ${feeBps / 100}%`} v={ask(toTreasury)} />
             <div className="!my-3 border-t border-white/[0.06]" />
             <Row k="You receive" v={`${fmtAmount(view.stream.locked, view.asset.decimals)} ${view.asset.ticker} as it vests`} />
             {q && <Row k="Implied APY, fixed now" v={fmtPct(q.apy)} accent />}
             <Row k="Claim before" v={new Date(view.recovery).toLocaleDateString()} />
           </dl>
+          {raised && (
+            <p className="mt-3 text-xs leading-relaxed text-mute">
+              The {feeBps / 100}% fee on this ask is {ask(fee)}, below the 1.5 ADA a ledger output must hold. The
+              treasury output is raised to 1.5 ADA and you pay the difference on top of the ask. You also pay the
+              network fee.
+            </p>
+          )}
           {!l.live && (
             <div className="mt-4">
               <Notice tone="warn">Demo listing: nothing will be submitted.</Notice>
