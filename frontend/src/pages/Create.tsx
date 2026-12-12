@@ -1,8 +1,21 @@
 import { useMemo, useState } from "react";
+import { AssetPicker } from "../components/AssetPicker";
 import { Certificate } from "../components/Certificate";
 import { TxStatus, useTx } from "../components/TxStatus";
 import { VestingChart } from "../components/VestingChart";
 import { Button, Field, Glass, GlassHead, inputCls, Notice, PageHeader, Segmented } from "../components/ui";
+import {
+  ADA,
+  assetInfoOf,
+  balanceOf,
+  cleanAmount,
+  createFee,
+  fmtUnits,
+  heldOrAda,
+  minLock,
+  parseAmount,
+  useWalletAssets,
+} from "../lib/assets";
 import type { StreamView } from "../lib/streams";
 import { useWallet } from "../lib/wallet";
 import { config } from "../lib/config";
@@ -22,6 +35,12 @@ export function Create() {
   const { state, run } = useTx();
   const [recipient, setRecipient] = useState("");
   const [amount, setAmount] = useState("20");
+  const assets = useWalletAssets();
+  const [picked, setPicked] = useState(ADA);
+  // A token that left the wallet (other account, spent) falls back to ADA.
+  const unit = heldOrAda(picked, assets);
+  const asset = assetInfoOf(unit);
+  const isAda = unit === ADA;
   const [preset, setPreset] = useState<Preset>("10m");
   const [start, setStart] = useState(() => toLocalInput(Date.now() + 2 * 60_000));
   const [end, setEnd] = useState(() => toLocalInput(Date.now() + 12 * 60_000));
@@ -33,21 +52,32 @@ export function Create() {
     setEnd(toLocalInput(s + PRESETS[p]));
   };
 
+  const pick = (next: string) => {
+    setPicked(next);
+    setAmount((a) => cleanAmount(next === ADA ? a : a.split(".")[0]!, next === ADA ? 6 : 0));
+  };
+
   const f = useMemo(() => {
-    const amt = Number(amount) || 0;
     const s = new Date(start).getTime();
     const e = new Date(end).getTime();
-    const lovelace = BigInt(Math.round(amt * 1e6));
-    return { amt, lovelace, fee: (amt * 25) / 10_000, s, e, valid: amt >= 2 && e > s };
-  }, [amount, start, end]);
+    const units = parseAmount(amount, asset.decimals) ?? 0n;
+    const balance = balanceOf(unit, assets);
+    let problem: string | null = null;
+    if (units < minLock(unit)) problem = isAda ? "Lock at least 2 ADA." : `Lock at least 1 ${asset.ticker}.`;
+    else if (!isAda && balance !== null && units > balance) {
+      problem = `This wallet holds ${fmtUnits(balance, asset.decimals)} ${asset.ticker}.`;
+    } else if (!(e > s)) problem = "The end must be after the start.";
+    return { units, fee: createFee(units), s, e, problem, valid: problem === null };
+  }, [amount, start, end, unit, isAda, asset.decimals, asset.ticker, assets]);
+  const show = (v: bigint) => `${fmtUnits(v, asset.decimals)} ${asset.ticker}`;
 
   const preview: StreamView = {
     id: "preview",
     position: "00preview00000000",
     label: "New vesting stream",
-    category: "ADA stream",
-    asset: { ticker: "ADA", decimals: 6, unit: "lovelace" },
-    stream: { total: f.lovelace, locked: f.lovelace, start: f.s, end: Math.max(f.e, f.s + 1) },
+    category: `${asset.ticker} stream`,
+    asset,
+    stream: { total: f.units, locked: f.units, start: f.s, end: Math.max(f.e, f.s + 1) },
     recovery: f.e + 90 * DAY,
     state: "streaming",
     demo: false,
@@ -56,8 +86,8 @@ export function Create() {
   const submit = () =>
     run("Stream creation", async () => {
       const r = await leftur!.createStream({
-        unit: "lovelace",
-        amount: f.lovelace,
+        unit,
+        amount: f.units,
         start: f.s,
         end: f.e,
         recipient: recipient.trim() || undefined,
@@ -68,39 +98,36 @@ export function Create() {
   return (
     <div className="mx-auto max-w-page px-5 pt-12">
       <PageHeader label="Create" title="Lock a stream," accent="mint its position.">
-        Lock ADA in a linear vesting vault and mint the 1-of-1 Position NFT that controls it. Send the NFT to a
+        Lock ADA or a native token in a linear vesting vault and mint the 1-of-1 Position NFT that controls it. Send the NFT to a
         contributor, or keep it and list it later.
       </PageHeader>
 
       <div className="mt-10 grid gap-6 lg:grid-cols-[1fr_1fr]">
         <Glass lit className="overflow-hidden">
           <GlassHead title="Stream terms" meta="leftur_vault · mint Create" />
-          <form
-            className="space-y-6 p-6"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void submit();
-            }}
-          >
-            <Field label="Asset">
-              <div className="flex flex-wrap items-center gap-3">
-                <Segmented<"ADA">
-                  value="ADA"
-                  onChange={() => {}}
-                  options={[["ADA", "ADA"]]}
-                />
-                <span className="text-xs text-mute">Native assets: supported by the validators and SDK, not yet in this form.</span>
-              </div>
-            </Field>
-            <Field label="Amount to lock" hint={`Creation fee 0.25%: ${f.fee.toLocaleString("en-US", { maximumFractionDigits: 6 })} ADA to the treasury.`}>
+          {/* Not a <form>: the segmented controls are plain buttons and would submit one. */}
+          <div className="space-y-6 p-6">
+            <AssetPicker value={unit} onChange={pick} assets={assets} connected={connection.kind !== "none"} />
+            <Field
+              label="Amount to lock"
+              hint={
+                <>
+                  Creation fee 0.25%: {show(f.fee)} to the treasury, on top of the amount.
+                  {!isAda &&
+                    " A token vault also holds a small ADA deposit (the ledger minimum for the output). You pay it now and whoever makes the final claim receives it."}
+                </>
+              }
+            >
               <div className="relative">
                 <input
-                  inputMode="decimal"
+                  inputMode={isAda ? "decimal" : "numeric"}
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
-                  className={`${inputCls} num pr-14 text-lg`}
+                  onChange={(e) => setAmount(cleanAmount(e.target.value, asset.decimals))}
+                  className={`${inputCls} num pr-24 text-lg`}
                 />
-                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-mute">ADA</span>
+                <span className="absolute right-4 top-1/2 max-w-20 -translate-y-1/2 truncate text-sm text-mute">
+                  {asset.ticker}
+                </span>
               </div>
             </Field>
             <Field label="Duration">
@@ -142,8 +169,14 @@ export function Create() {
             {live && !config.testnet && (
               <Notice tone="warn">Mainnet: this locks real ADA. Use amounts you can afford to lose.</Notice>
             )}
-            <Button type="submit" size="lg" className="w-full" disabled={!live || connection.kind === "none" || !f.valid || state.kind === "busy"}>
-              {connection.kind === "none" ? "Connect a wallet to create" : `Lock ${f.amt.toLocaleString("en-US")} ADA and mint`}
+            {f.problem && amount !== "" && <p className="text-xs text-listed">{f.problem}</p>}
+            <Button
+              size="lg"
+              className="w-full"
+              onClick={() => void submit()}
+              disabled={!live || connection.kind === "none" || !f.valid || state.kind === "busy"}
+            >
+              {connection.kind === "none" ? "Connect a wallet to create" : `Lock ${show(f.units)} and mint`}
             </Button>
             <TxStatus state={state} />
             {state.kind === "done" && (
@@ -151,7 +184,7 @@ export function Create() {
                 Go to My streams
               </Button>
             )}
-          </form>
+          </div>
         </Glass>
 
         <div className="space-y-6">
