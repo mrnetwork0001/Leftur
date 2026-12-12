@@ -10,3 +10,4 @@ export * from "./pricing.js";
 export * from "./settings.js";
 export * from "./endpoint.js";
 export * from "./activity.js";
+export * from "./attacks.js";
