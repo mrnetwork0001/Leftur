@@ -5,6 +5,7 @@ import { Transcript } from "../components/Transcript";
 import { Button, Display, Eyebrow, Glass, GlassHead, Pill, SectionHead } from "../components/ui";
 import { demoStreams, useNow } from "../lib/streams";
 import { useWallet } from "../lib/wallet";
+import { isDeployed } from "../lib/deployment";
 import { YieldCalculator } from "./landing/YieldCalculator";
 
 // ---------------------------------------------------------------------------
@@ -116,11 +117,11 @@ const FAQ: [string, ReactNode][] = [
   ],
   [
     "Is this audited?",
-    "No. This is testnet software on Preprod, built on the contracts-library beta. The threat model, and the test that covers each attack, are in SECURITY.md.",
+    "No. It is built on the contracts-library beta. Preprod is the default; on Mainnet, only use amounts you can afford to lose. The threat model, and the test that covers each attack, are in SECURITY.md.",
   ],
   [
     "Do I need a wallet extension?",
-    "No. Pick Burner wallet to generate a Preprod key in your browser, then fund it from the public faucet. Lace, Eternl, Nami and Vespr work too.",
+    "Not on Preprod: pick Burner wallet to generate a key in your browser, then fund it from the public faucet. On Mainnet the burner is switched off; use Lace, Eternl, Vespr, Typhon or Yoroi.",
   ],
 ];
 
@@ -420,6 +421,7 @@ export function Landing() {
                 "Asks in ADA or any native asset, with an optional expiry",
                 "Fees and pause read from a contracts-library Settings UTxO",
                 "Full lifecycle on a Yaci DevKit devnet in every test run",
+                ...(isDeployed("mainnet") ? ["Deployed on Preprod and Mainnet, one switch in the header"] : []),
               ].map((t) => (
                 <li key={t} className="flex gap-3">
                   <span className="text-stream">✓</span>
@@ -432,11 +434,11 @@ export function Landing() {
             <Pill tone="listed">Not yet</Pill>
             <ul className="mt-5 space-y-3 text-sm text-dim">
               {[
-                "An audit. This is testnet software on a beta library",
+                "An audit. It is built on a beta library",
                 "Multi-asset bundles in the app (the validators already accept them)",
                 "Partial sales: a position is sold whole",
                 "Offers and auctions: today a seller sets a fixed ask",
-                "Mainnet",
+                ...(isDeployed("mainnet") ? [] : ["A Mainnet deployment (the app already switches networks)"]),
               ].map((t) => (
                 <li key={t} className="flex gap-3">
                   <span className="text-listed">○</span>

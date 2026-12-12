@@ -1,4 +1,4 @@
-// One view of a vesting stream for every page: live from Preprod (a vault UTxO,
+// One view of a vesting stream for every page: live from the chain (a vault UTxO,
 // joined with its listing when the Position NFT is at the market) or a demo
 // sample, which the UI always labels as such.
 

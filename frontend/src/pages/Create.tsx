@@ -5,6 +5,7 @@ import { VestingChart } from "../components/VestingChart";
 import { Button, Field, Glass, GlassHead, inputCls, Notice, PageHeader, Segmented } from "../components/ui";
 import type { StreamView } from "../lib/streams";
 import { useWallet } from "../lib/wallet";
+import { config } from "../lib/config";
 
 const DAY = 86_400_000;
 
@@ -126,7 +127,7 @@ export function Create() {
               <input
                 value={recipient}
                 onChange={(e) => setRecipient(e.target.value)}
-                placeholder="addr_test1…"
+                placeholder={config.testnet ? "addr_test1…" : "addr1…"}
                 className={`${inputCls} font-mono text-[13px]`}
               />
             </Field>
@@ -136,7 +137,10 @@ export function Create() {
             </p>
 
             {!live && (
-              <Notice tone="warn">Add a Blockfrost or Koios key on the Proof page to create streams on Preprod.</Notice>
+              <Notice tone="warn">Add a {config.label} provider key on the Proof page to create streams on {config.label}.</Notice>
+            )}
+            {live && !config.testnet && (
+              <Notice tone="warn">Mainnet: this locks real ADA in a contract that has not been audited.</Notice>
             )}
             <Button type="submit" size="lg" className="w-full" disabled={!live || connection.kind === "none" || !f.valid || state.kind === "busy"}>
               {connection.kind === "none" ? "Connect a wallet to create" : `Lock ${f.amt.toLocaleString("en-US")} ADA and mint`}

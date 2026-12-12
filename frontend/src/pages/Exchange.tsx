@@ -4,6 +4,7 @@ import { Button, Glass, Notice, PageHeader, Pill, Segmented, Stat, StatGrid, Sta
 import { useStreams, type StreamView } from "../lib/streams";
 import { fmtAmount, fmtDuration, fmtPct, quote, vestedQuantity } from "../lib/yield";
 import { BuyDialog } from "./BuyDialog";
+import { config } from "../lib/config";
 
 type Filter = "listed" | "all";
 type Sort = "apy" | "discount" | "ending" | "size";
@@ -49,7 +50,7 @@ export function Exchange() {
         accent="for sale."
         right={
           <div className="flex flex-wrap gap-2">
-            {live ? <Pill tone="live" dot>live · preprod</Pill> : <Pill tone="demo">demo samples</Pill>}
+            {live ? <Pill tone={config.testnet ? "live" : "listed"} dot>live · {config.network}</Pill> : <Pill tone="demo">demo samples</Pill>}
             {params?.paused && <Pill tone="refused">protocol paused</Pill>}
           </div>
         }
@@ -76,13 +77,13 @@ export function Exchange() {
               </Button>
             }
           >
-            Add a free Blockfrost or Koios key to read live Preprod listings. These samples show how a listing is priced.
+            Add a {config.label} provider key to read live listings. These samples show how a listing is priced.
           </Notice>
         </div>
       )}
       {error && (
         <div className="mt-6">
-          <Notice tone="error" title="Could not read Preprod">
+          <Notice tone="error" title={`Could not read ${config.label}`}>
             {error}
           </Notice>
         </div>
@@ -118,7 +119,7 @@ export function Exchange() {
           ))}
         </div>
 
-        {streams === null && <div className="px-5 py-10 text-sm text-mute">Reading Preprod…</div>}
+        {streams === null && <div className="px-5 py-10 text-sm text-mute">Reading {config.label}…</div>}
         {streams !== null && rows.length === 0 && (
           <div className="px-5 py-14 text-center">
             <div className="font-semibold text-paper">{filter === "listed" ? "Nothing is listed right now" : "No streams yet"}</div>

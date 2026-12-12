@@ -4,6 +4,7 @@ import { TxStatus, useTx } from "../components/TxStatus";
 import type { StreamView } from "../lib/streams";
 import { fmtAmount, fmtPct, quote } from "../lib/yield";
 import { useWallet } from "../lib/wallet";
+import { config } from "../lib/config";
 
 /** Review and confirm an atomic purchase of a listed Position NFT. */
 export function BuyDialog({ view, now, feeBps, onClose }: { view: StreamView; now: number; feeBps: number; onClose: () => void }) {
@@ -42,6 +43,11 @@ export function BuyDialog({ view, now, feeBps, onClose }: { view: StreamView; no
           {!l.live && (
             <div className="mt-4">
               <Notice tone="warn">Demo listing: nothing will be submitted.</Notice>
+            </div>
+          )}
+          {l.live && !config.testnet && (
+            <div className="mt-4">
+              <Notice tone="warn">Mainnet: you pay real ADA. The contracts have not been audited.</Notice>
             </div>
           )}
           <TxStatus state={state} />

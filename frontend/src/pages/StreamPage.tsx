@@ -20,6 +20,7 @@ import { findDemo, useNow, useStreams } from "../lib/streams";
 import { useWallet } from "../lib/wallet";
 import { claimable, fmtAmount, fmtDuration, fmtPct, quote, vestedQuantity } from "../lib/yield";
 import { BuyDialog } from "./BuyDialog";
+import { config } from "../lib/config";
 
 const fmtTime = (ms: number) =>
   new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -42,7 +43,7 @@ export function StreamPage() {
         <div className="mt-8">
           <Notice
             tone="empty"
-            title={streams === null ? "Reading Preprod…" : "No open vault holds this Position NFT"}
+            title={streams === null ? `Reading ${config.label}…` : "No open vault holds this Position NFT"}
             action={
               <Button to="/exchange" size="sm" variant="secondary">
                 Back to the exchange
@@ -81,7 +82,7 @@ export function StreamPage() {
           right={
             <div className="flex flex-wrap gap-2">
               <StatePill state={view.state} />
-              {view.demo ? <Pill tone="demo">demo sample</Pill> : <Pill tone="live" dot>preprod</Pill>}
+              {view.demo ? <Pill tone="demo">demo sample</Pill> : <Pill tone={config.testnet ? "live" : "listed"} dot>{config.network}</Pill>}
             </div>
           }
         />
@@ -96,7 +97,7 @@ export function StreamPage() {
             <GlassHead title="Actions" meta={address ? "wallet connected" : "read only"} />
             <div className="space-y-4 p-5">
               {view.demo && (
-                <Notice tone="warn">Demo sample. Connect a provider key to act on live Preprod streams.</Notice>
+                <Notice tone="warn">Demo sample. Connect a provider key to act on live {config.label} streams.</Notice>
               )}
               {!view.demo && view.state === "listed" && !isSeller && (
                 <>

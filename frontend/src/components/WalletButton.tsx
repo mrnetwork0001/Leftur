@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Button, Spinner } from "./ui";
 import { ConnectModal } from "./ConnectModal";
 import { shortAddr, useWallet } from "../lib/wallet";
-import { FAUCET_URL } from "../lib/config";
+import { config, FAUCET_URL } from "../lib/config";
 
 /** Connect button (opens the centered wallet picker) and, once linked, the wallet menu. */
 export function WalletButton() {
@@ -39,7 +39,7 @@ export function WalletButton() {
               <div className="label">Wallet linked</div>
               <div className="mt-3 space-y-2 text-sm">
                 <Row k="Wallet" v={<span className="capitalize">{label}</span>} />
-                <Row k="Network" v="Preprod" />
+                <Row k="Network" v={config.label} />
                 <Row k="Signs" v="Create, claim, list, buy, cancel" />
               </div>
             </div>

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { Display, Glass, Logo, Pill, Spinner } from "./ui";
 import { useWallet } from "../lib/wallet";
-import { FAUCET_URL } from "../lib/config";
+import { config, FAUCET_URL } from "../lib/config";
 
 // Centered wallet picker. CIP-30 wallets show whether the extension is
 // installed; missing ones link to their official site. A burner key kept in
@@ -69,16 +69,16 @@ export function ConnectModal({ onClose }: { onClose: () => void }) {
             <div>
               <div className="flex items-center gap-3">
                 <Logo withWord={false} />
-                <Pill tone="live" dot>
-                  preprod
+                <Pill tone={config.testnet ? "live" : "listed"} dot>
+                  {config.network}
                 </Pill>
               </div>
               <Display as="h2" className="mt-5 text-[28px] leading-tight" accent="wallet.">
                 <span id="connect-title">Connect a</span>
               </Display>
               <p className="mt-2 text-sm leading-relaxed text-dim">
-                Any CIP-30 wallet set to Preprod. It signs create, claim, list, buy and cancel; nothing is sent until you
-                approve it.
+                Any CIP-30 wallet set to {config.label}. It signs create, claim, list, buy and cancel; nothing is sent
+                until you approve it.
               </p>
             </div>
             <button
@@ -148,29 +148,34 @@ export function ConnectModal({ onClose }: { onClose: () => void }) {
             </ul>
           </div>
 
-          <div className="mx-6 my-3 flex items-center gap-3">
-            <span className="h-px flex-1 bg-white/[0.07]" />
-            <span className="label">no extension?</span>
-            <span className="h-px flex-1 bg-white/[0.07]" />
-          </div>
+          {/* The burner keeps its seed phrase in localStorage: test networks only. */}
+          {config.testnet && (
+            <>
+              <div className="mx-6 my-3 flex items-center gap-3">
+                <span className="h-px flex-1 bg-white/[0.07]" />
+                <span className="label">no extension?</span>
+                <span className="h-px flex-1 bg-white/[0.07]" />
+              </div>
 
-          <div className="px-4">
-            <button
-              onClick={() => void useBurner()}
-              className="group flex w-full items-center gap-3.5 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3 py-3 text-left transition hover:border-cobalt/50 hover:bg-cobalt/[0.07]"
-            >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-cobalt/40 bg-cobalt/15 text-azure">
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
-                  <path d="M12 3c2 3 5 4.5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.3 1.5 1 2.5 2 3 0-3 0-5 1-7.5Z" strokeLinejoin="round" />
-                </svg>
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] text-paper">Burner wallet</span>
-                <span className="block text-xs text-mute">A Preprod key generated and kept in this browser</span>
-              </span>
-              <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-azure">use →</span>
-            </button>
-          </div>
+              <div className="px-4">
+                <button
+                  onClick={() => void useBurner()}
+                  className="group flex w-full items-center gap-3.5 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3 py-3 text-left transition hover:border-cobalt/50 hover:bg-cobalt/[0.07]"
+                >
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-cobalt/40 bg-cobalt/15 text-azure">
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+                      <path d="M12 3c2 3 5 4.5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.3 1.5 1 2.5 2 3 0-3 0-5 1-7.5Z" strokeLinejoin="round" />
+                    </svg>
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] text-paper">Burner wallet</span>
+                    <span className="block text-xs text-mute">A Preprod key generated and kept in this browser</span>
+                  </span>
+                  <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-azure">use →</span>
+                </button>
+              </div>
+            </>
+          )}
 
           {error && (
             <div className="mx-4 mt-3 rounded-2xl border border-refused/30 bg-refused/[0.06] px-4 py-3 text-sm text-refused">
@@ -181,15 +186,19 @@ export function ConnectModal({ onClose }: { onClose: () => void }) {
           <div className="mt-4 space-y-1.5 border-t border-white/[0.06] px-6 py-4 text-xs">
             {!provider && (
               <Link to="/verify" onClick={onClose} className="block text-listed hover:underline">
-                Add a free Blockfrost or Koios key first →
+                Add a {config.label} provider key first →
               </Link>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-mute">
-              <span>Preprod only. Test ADA, no real funds.</span>
-              <a href={FAUCET_URL} target="_blank" rel="noreferrer" className="text-azure hover:underline">
-                Get test ADA ↗
-              </a>
-            </div>
+            {config.testnet ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-mute">
+                <span>Preprod. Test ADA, no real funds.</span>
+                <a href={FAUCET_URL} target="_blank" rel="noreferrer" className="text-azure hover:underline">
+                  Get test ADA ↗
+                </a>
+              </div>
+            ) : (
+              <div className="text-listed">Mainnet: real ADA. The contracts are not audited.</div>
+            )}
           </div>
         </Glass>
       </div>

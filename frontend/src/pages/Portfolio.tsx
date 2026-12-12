@@ -4,6 +4,7 @@ import { Button, Glass, Notice, PageHeader, Stat, StatGrid, StatePill, VestingBa
 import { useHoldings } from "../lib/holdings";
 import { useNow, useStreams, type StreamView } from "../lib/streams";
 import { claimable, fmtAmount, fmtDuration, vestedQuantity } from "../lib/yield";
+import { config } from "../lib/config";
 
 function pct(s: StreamView["stream"], now: number) {
   const vested = s.total > 0n ? Number((vestedQuantity(s.total, s.start, s.end, now) * 10_000n) / s.total) / 100 : 0;
@@ -82,7 +83,7 @@ export function Portfolio() {
         <div className="mt-10">
           <Notice
             tone="warn"
-            title="Not connected to Preprod yet"
+            title={`Not connected to ${config.label} yet`}
             action={
               <Button to="/verify" size="sm" variant="secondary">
                 Add a provider key
@@ -96,13 +97,13 @@ export function Portfolio() {
       {live && !address && (
         <div className="mt-10">
           <Notice tone="info" title="Connect a wallet to see your positions">
-            Lace, Eternl, Nami or Vespr on Preprod, or a one-click burner wallet from the Connect button.
+            Lace, Eternl, Vespr, Typhon or Yoroi on {config.label}{config.testnet ? ", or a one-click burner wallet from the Connect button" : ""}.
           </Notice>
         </div>
       )}
       {error && (
         <div className="mt-6">
-          <Notice tone="error" title="Could not read Preprod">
+          <Notice tone="error" title={`Could not read ${config.label}`}>
             {error}
           </Notice>
         </div>
@@ -119,7 +120,7 @@ export function Portfolio() {
 
           <h2 className="label mt-14">Held positions</h2>
           {streams === null || holdings === null ? (
-            <p className="mt-4 text-sm text-mute">Reading Preprod…</p>
+            <p className="mt-4 text-sm text-mute">Reading {config.label}…</p>
           ) : held.length === 0 ? (
             <Glass className="mt-4 px-6 py-12 text-center">
               <div className="font-semibold text-paper">No Position NFTs in this wallet yet</div>

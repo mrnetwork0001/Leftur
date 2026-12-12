@@ -1,5 +1,6 @@
 import type { StreamView } from "../lib/streams";
 import { claimable, fmtAmount, fmtPct, quote, vestedQuantity } from "../lib/yield";
+import { config } from "../lib/config";
 
 // A Position NFT drawn as a paper certificate: the terms the vault enforces,
 // what has vested, and (when listed) the ask and the buyer's implied yield.
@@ -58,7 +59,7 @@ export function Certificate({
       <div className="mt-4">
         <div className="text-[22px] font-semibold leading-tight tracking-tight">{view.label}</div>
         <div className="mt-1 font-mono text-[10.5px] tracking-wide text-[#10162a]/55">
-          {view.category} · {view.demo ? "demo sample" : "preprod"} · vests {fmtDate(s.start)} → {fmtDate(s.end)}
+          {view.category} · {view.demo ? "demo sample" : config.network} · vests {fmtDate(s.start)} → {fmtDate(s.end)}
         </div>
       </div>
 
