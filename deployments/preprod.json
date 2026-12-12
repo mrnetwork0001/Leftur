@@ -1,0 +1,31 @@
+{
+  "network": "preprod",
+  "settings": {
+    "seedUtxo": {
+      "txHash": "b3e4da21338cab559060900b9be48f084fbf57a9a0b6c0ce37b2f4acbcf7e12c",
+      "outputIndex": 0
+    },
+    "authKeyHash": "58f103b5013be42d1cc283375436c701e4926443095cdb25ea4e6daf",
+    "applyDelay": 0
+  },
+  "txs": {
+    "settings": "213a3e9e692a8dd4f8cf8c42f5199d331fa6d930cf7360ff61b0e678220deab6",
+    "fund": "d1a45a9eea4a9b8910867d24488b1fba3bf0a8ccd6a35d45c8dc344c9c562e93",
+    "create": "7dcef078593aa5c0d4734eabb3b14dd0bdb1d73d7e4371f5e739205ac106e8cc",
+    "claim-partial": "a8f3a0c3ef367533b67e67d49a432746f7079c9e97250b8960809ae6a2988965",
+    "list": "7f9437c07988624029cdf6d8af3f793ba7eb358aba227cb5e6a8f7a35f6cb1e5",
+    "cancel": "8e77c35bff4799a7a3f7964ab4ca4cb3eb92c5dcef20810fe41c0ebbd53c33fd",
+    "relist": "c2c8525fb1f20655eb431f200c09f09924a25951a7bc6b01040cb0ffd90f3a3f",
+    "buy": "2663c916edb3467ff3dec9ae63a87e4eaf7d033c884ed8d2ff03dd2f55741d1c",
+    "claim-final": "4d51e1018af6a3f8d3bcb0d472139a8b91408db417d27fdedef66392d7fcf257",
+    "return-contributor": "c50b500ca953aa99e32e32212c81f882b90adf9d0c24cbede4f16ff8496382a9",
+    "return-buyer": "7373b153cd4b40b46e1b24b3a06b05311325188cc80e22a2b3723a5881744592"
+  },
+  "settingsPolicyId": "18664f4faa15d2dfca9d0302dc8c3cb769c1100f866173f0e3199456",
+  "settingsTokenName": "73657474696e6773",
+  "settingsAddress": "addr_test1wqvxvn604g2a9h72n5ps9hyv8jmknsgsp7rxzulsuvveg4sg2wxzp",
+  "vaultHash": "ea029bca0ecd4cf9750f0bb83c8f0af0049d7018a2a97a071f55e580",
+  "vaultAddress": "addr_test1wr4q9x72pmx5e7t4pu9ms0y0ptcqf8tsrz32j7s8ra27tqq8fsgkj",
+  "marketHash": "3e1e71a94418dc8bc194776ca10551d796508f6bb0386a7c306864d4",
+  "marketAddress": "addr_test1wqlpuudfgsvdez7pj3mkegg928tev5y0dwcrs6nuxp5xf4qvhkcma"
+}
