@@ -2,12 +2,17 @@ import { mConStr0, serializeData } from "@meshsdk/core";
 import { settingsDatumToData } from "@contracts-library/meshjs";
 import { describe, expect, it } from "vitest";
 
-import {
-  decodeSettings,
-  protocolSettingsData,
-  type SettingsDeployment,
-  settingsRefFor,
-} from "./settings.js";
+import { type LefturParams, protocolSettingsData } from "./leftur.js";
+import { decodeSettings, type SettingsDeployment, settingsRefFor } from "./settings.js";
+
+const TREASURY =
+  "addr_test1qpw0djgj0x59ngrjvqthn7enhvruxnsavsw5th63la3mjel3tkc974sr23jmlzgq5zda4gtv8k9cy38756r9y3qgmkqqjz6aa7";
+const params = (paused: boolean): LefturParams => ({
+  paused,
+  treasury: TREASURY,
+  tradeFeeBps: 50,
+  createFeeBps: 25,
+});
 
 // Offline: Settings script derivation and datum encoding are pure.
 const DEPLOYMENT: SettingsDeployment = {
@@ -34,38 +39,34 @@ describe("ProtocolSettings off-chain", () => {
     );
   });
 
-  it.each([true, false])("round-trips pause_protocol = %s through the datum", (paused) => {
+  it.each([true, false])("round-trips Leftur params (paused = %s) through the datum", (paused) => {
     const cbor = serializeData(
       settingsDatumToData({
-        current: protocolSettingsData(paused),
-        next: protocolSettingsData(!paused),
+        current: protocolSettingsData(params(paused)),
+        next: protocolSettingsData({ ...params(!paused), tradeFeeBps: 75 }),
         nextApply: 1_700_000_000_000,
       }),
       "Mesh",
     );
-    expect(decodeSettings(cbor).state).toEqual({
-      paused,
-      pending: { paused: !paused, applyAfter: 1_700_000_000_000 },
+    expect(decodeSettings(cbor, 0).state).toEqual({
+      params: params(paused),
+      pending: { params: { ...params(!paused), tradeFeeBps: 75 }, applyAfter: 1_700_000_000_000 },
     });
   });
 
   it("decodes a datum with no pending proposal", () => {
     const cbor = serializeData(
-      settingsDatumToData({
-        current: protocolSettingsData(false),
-        next: null,
-        nextApply: null,
-      }),
+      settingsDatumToData({ current: protocolSettingsData(params(false)), next: null, nextApply: null }),
       "Mesh",
     );
-    expect(decodeSettings(cbor).state).toEqual({ paused: false, pending: null });
+    expect(decodeSettings(cbor, 0).state).toEqual({ params: params(false), pending: null });
   });
 
-  it("rejects a value that is not a ProtocolSettings record", () => {
+  it("rejects a value that is not Leftur's ProtocolSettings", () => {
     const cbor = serializeData(
       settingsDatumToData({ current: mConStr0([5]), next: null, nextApply: null }),
       "Mesh",
     );
-    expect(() => decodeSettings(cbor)).toThrow(/not a ProtocolSettings record/);
+    expect(() => decodeSettings(cbor, 0)).toThrow(/not Leftur's ProtocolSettings/);
   });
 });
