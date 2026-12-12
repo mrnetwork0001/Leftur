@@ -1,87 +1,415 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { config, explorer } from "../lib/config";
 
-export function Logo({ className = "" }: { className?: string }) {
+// Leftur UI kit. Tokens live in index.css (@theme); these components are the
+// only place the glass, pill and label styles are spelled out.
+
+const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
+
+/** The mark: an L whose foot is a vesting bar, part released and part still locked. */
+export function Logo({ className = "", withWord = true }: { className?: string; withWord?: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-2 font-semibold tracking-tight ${className}`}>
-      <svg viewBox="0 0 32 32" className="h-6 w-6" aria-hidden>
-        <rect width="32" height="32" rx="8" fill="#161c25" />
-        <path d="M8 24 L8 8" stroke="#7CF5C4" strokeWidth="3" strokeLinecap="round" />
-        <path d="M8 24 L24 10" stroke="#7CF5C4" strokeWidth="3" strokeLinecap="round" opacity=".5" />
-        <path d="M8 24 L24 24" stroke="#7CF5C4" strokeWidth="3" strokeLinecap="round" />
+    <span className={cx("inline-flex items-center gap-2.5", className)}>
+      <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden>
+        <defs>
+          <linearGradient id="lg-mark" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#5b7dff" />
+            <stop offset="1" stopColor="#1b3fd6" />
+          </linearGradient>
+        </defs>
+        <rect width="32" height="32" rx="8" fill="url(#lg-mark)" />
+        <rect x="0.5" y="0.5" width="31" height="31" rx="7.5" fill="none" stroke="#fff" strokeOpacity=".25" />
+        <rect x="8" y="7" width="4" height="18" rx="2" fill="#fff" />
+        <rect x="8" y="21" width="9" height="4" rx="2" fill="#fff" />
+        <rect x="17" y="21" width="8" height="4" rx="2" fill="#fff" fillOpacity=".38" />
       </svg>
-      Leftur
+      {withWord && <span className="text-[17px] font-semibold tracking-tight text-paper">Leftur</span>}
     </span>
   );
 }
 
-export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border border-line bg-surface ${className}`}>{children}</div>;
+export function Glass({
+  children,
+  className = "",
+  lit = false,
+  as: Tag = "div",
+}: {
+  children: ReactNode;
+  className?: string;
+  lit?: boolean;
+  as?: "div" | "section" | "article" | "aside";
+}) {
+  return <Tag className={cx("glass", lit && "lit", className)}>{children}</Tag>;
+}
+
+export function GlassHead({ title, meta, right }: { title: ReactNode; meta?: ReactNode; right?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
+      <div className="flex min-w-0 items-baseline gap-3">
+        <h3 className="text-[15px] font-semibold text-paper">{title}</h3>
+        {meta && <span className="label !text-[10px]">{meta}</span>}
+      </div>
+      {right}
+    </div>
+  );
 }
 
 type BtnProps = {
   children: ReactNode;
   onClick?: () => void;
-  variant?: "primary" | "ghost" | "outline";
+  variant?: "primary" | "secondary" | "ghost" | "danger";
+  size?: "sm" | "md" | "lg";
   disabled?: boolean;
   className?: string;
   type?: "button" | "submit";
+  to?: string;
+  href?: string;
 };
 
-export function Button({ children, onClick, variant = "primary", disabled, className = "", type = "button" }: BtnProps) {
-  const base =
-    "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mint disabled:cursor-not-allowed disabled:opacity-40";
-  const styles = {
-    primary: "bg-mint text-ink hover:bg-[#a3f9d8]",
-    outline: "border border-line-strong text-fg hover:border-mint/60 hover:bg-raised",
-    ghost: "text-muted hover:text-fg hover:bg-raised",
-  }[variant];
+export function Button({
+  children,
+  onClick,
+  variant = "primary",
+  size = "md",
+  disabled,
+  className = "",
+  type = "button",
+  to,
+  href,
+}: BtnProps) {
+  const cls = cx(
+    "inline-flex select-none items-center justify-center gap-2 rounded-full font-medium transition duration-200",
+    size === "sm" && "px-3.5 py-1.5 text-[13px]",
+    size === "md" && "px-5 py-2.5 text-sm",
+    size === "lg" && "px-6 py-3 text-[15px]",
+    variant === "primary" && "btn-gloss text-white hover:brightness-110",
+    variant === "secondary" &&
+      "border border-white/12 bg-white/[0.03] text-paper hover:border-white/25 hover:bg-white/[0.06]",
+    variant === "ghost" && "text-dim hover:text-paper",
+    variant === "danger" && "border border-refused/30 bg-refused/5 text-refused hover:bg-refused/10",
+    disabled && "pointer-events-none opacity-40",
+    className,
+  );
+  if (to)
+    return (
+      <Link to={to} className={cls}>
+        {children}
+      </Link>
+    );
+  if (href)
+    return (
+      <a href={href} target="_blank" rel="noreferrer" className={cls}>
+        {children}
+      </a>
+    );
   return (
-    <button type={type} onClick={onClick} disabled={disabled} className={`${base} ${styles} ${className}`}>
+    <button type={type} onClick={onClick} disabled={disabled} className={cls}>
       {children}
     </button>
   );
 }
 
-export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "mint" | "amber" | "rose" }) {
+export type PillTone = "streaming" | "listed" | "closed" | "refused" | "demo" | "live" | "neutral" | "cobalt";
+
+const PILL: Record<PillTone, string> = {
+  streaming: "text-stream border-stream/30 bg-stream/[0.07]",
+  listed: "text-listed border-listed/30 bg-listed/[0.07]",
+  closed: "text-closed border-closed/30 bg-closed/[0.07]",
+  refused: "text-refused border-refused/30 bg-refused/[0.07]",
+  demo: "text-listed border-listed/25 bg-listed/[0.05]",
+  live: "text-stream border-stream/30 bg-stream/[0.07]",
+  neutral: "text-dim border-white/10 bg-white/[0.03]",
+  cobalt: "text-azure border-cobalt/40 bg-cobalt/10",
+};
+
+export function Pill({ children, tone = "neutral", dot = false }: { children: ReactNode; tone?: PillTone; dot?: boolean }) {
+  return (
+    <span
+      className={cx(
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] uppercase tracking-[0.12em]",
+        PILL[tone],
+      )}
+    >
+      {dot && <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-current" />}
+      {children}
+    </span>
+  );
+}
+
+/** Where a Position NFT is: in a wallet (streaming), at the market (listed), or burned (closed). */
+export type PositionState = "streaming" | "listed" | "closed";
+
+export function StatePill({ state }: { state: PositionState }) {
+  return (
+    <Pill tone={state} dot={state !== "closed"}>
+      {state}
+    </Pill>
+  );
+}
+
+export function Eyebrow({ index, children }: { index?: string; children: ReactNode }) {
+  return (
+    <p className="label flex items-center gap-3">
+      {index && <span className="text-azure">{index}</span>}
+      {index && <span className="h-px w-6 bg-white/15" />}
+      <span>{children}</span>
+    </p>
+  );
+}
+
+/** Headline with an optional italic serif accent, the house style. */
+export function Display({
+  children,
+  accent,
+  className = "",
+  as: Tag = "h2",
+}: {
+  children: ReactNode;
+  accent?: ReactNode;
+  className?: string;
+  as?: "h1" | "h2" | "h3";
+}) {
+  return (
+    <Tag className={cx("font-semibold tracking-[-0.03em] text-paper", className)}>
+      {children}
+      {accent && (
+        <>
+          {" "}
+          <em className="font-display font-normal italic tracking-normal text-azure">{accent}</em>
+        </>
+      )}
+    </Tag>
+  );
+}
+
+export function SectionHead({
+  index,
+  label,
+  title,
+  accent,
+  children,
+  id,
+}: {
+  index?: string;
+  label: string;
+  title: ReactNode;
+  accent?: ReactNode;
+  children?: ReactNode;
+  id?: string;
+}) {
+  return (
+    <div className="max-w-3xl" id={id}>
+      <Eyebrow index={index}>{label}</Eyebrow>
+      <Display className="mt-5 text-[clamp(28px,3.6vw,46px)] leading-[1.05]" accent={accent}>
+        {title}
+      </Display>
+      {children && <div className="mt-5 text-[16px] leading-relaxed text-dim">{children}</div>}
+    </div>
+  );
+}
+
+export function PageHeader({
+  label,
+  title,
+  accent,
+  children,
+  right,
+}: {
+  label: string;
+  title: ReactNode;
+  accent?: ReactNode;
+  children?: ReactNode;
+  right?: ReactNode;
+}) {
+  return (
+    <header className="flex animate-rise flex-wrap items-end justify-between gap-6">
+      <div className="max-w-2xl">
+        <Eyebrow>{label}</Eyebrow>
+        <Display as="h1" className="mt-4 text-[clamp(32px,4vw,52px)] leading-[1.02]" accent={accent}>
+          {title}
+        </Display>
+        {children && <div className="mt-4 text-[15px] leading-relaxed text-dim">{children}</div>}
+      </div>
+      {right}
+    </header>
+  );
+}
+
+export function Stat({ label, value, hint, accent }: { label: string; value: ReactNode; hint?: ReactNode; accent?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <div className="label">{label}</div>
+      <div className={cx("num mt-2 truncate text-2xl", accent ? "text-azure" : "text-paper")}>{value}</div>
+      {hint && <div className="mt-1 text-xs text-mute">{hint}</div>}
+    </div>
+  );
+}
+
+export function StatGrid({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <Glass className={cx("grid grid-cols-2 gap-6 p-5 sm:p-6 md:grid-cols-4", className)}>{children}</Glass>;
+}
+
+export type KV = { label: string; value: ReactNode; mono?: boolean };
+
+export function KeyValue({ items }: { items: KV[] }) {
+  return (
+    <dl className="divide-y divide-white/[0.06]">
+      {items.map((it) => (
+        <div key={it.label} className="grid gap-1 px-5 py-3.5 sm:grid-cols-[170px_1fr] sm:gap-4">
+          <dt className="label pt-0.5">{it.label}</dt>
+          <dd className={cx("min-w-0 break-words text-sm text-paper", it.mono && "num text-[13px]")}>{it.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function Notice({
+  tone = "info",
+  title,
+  children,
+  action,
+}: {
+  tone?: "info" | "warn" | "error" | "empty" | "ok";
+  title?: ReactNode;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
   const t = {
-    neutral: "border-line-strong text-muted",
-    mint: "border-mint/30 bg-mint/10 text-mint",
-    amber: "border-amber/30 bg-amber/10 text-amber",
-    rose: "border-rose/30 bg-rose/10 text-rose",
+    info: "border-cobalt/30 bg-cobalt/[0.06] text-azure",
+    warn: "border-listed/30 bg-listed/[0.06] text-listed",
+    error: "border-refused/30 bg-refused/[0.06] text-refused",
+    empty: "border-white/10 bg-white/[0.02] text-dim",
+    ok: "border-stream/30 bg-stream/[0.06] text-stream",
   }[tone];
-  return <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${t}`}>{children}</span>;
-}
-
-/** Linear-unlock progress: claimed (solid), claimable now (bright), still locked (track). */
-export function StreamBar({ claimedPct, vestedPct }: { claimedPct: number; vestedPct: number }) {
-  const c = Math.max(0, Math.min(100, claimedPct));
-  const v = Math.max(c, Math.min(100, vestedPct));
   return (
-    <div className="relative h-2 w-full overflow-hidden rounded-full bg-line" role="img" aria-label={`${v.toFixed(0)}% vested`}>
-      <div className="absolute inset-y-0 left-0 bg-faint" style={{ width: `${c}%` }} />
-      <div className="absolute inset-y-0 bg-mint" style={{ left: `${c}%`, width: `${v - c}%` }} />
+    <div className={cx("flex flex-wrap items-center justify-between gap-4 rounded-2xl border px-5 py-4", t)}>
+      <div className="min-w-0 text-sm leading-relaxed">
+        {title && <div className="font-semibold">{title}</div>}
+        {children && <div className={cx(title ? "mt-1 opacity-85" : "", "break-words")}>{children}</div>}
+      </div>
+      {action}
     </div>
   );
 }
 
-export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
+export function Address({
+  value,
+  kind = "address",
+  head = 12,
+  tail = 6,
+}: {
+  value: string;
+  kind?: "address" | "tx" | "policy" | "none";
+  head?: number;
+  tail?: number;
+}) {
+  const [copied, setCopied] = useState(false);
+  const short = value.length > head + tail + 1 ? `${value.slice(0, head)}…${value.slice(-tail)}` : value;
+  const href =
+    kind === "address"
+      ? explorer.address(value)
+      : kind === "tx"
+        ? explorer.tx(value)
+        : kind === "policy"
+          ? explorer.policy(value)
+          : null;
   return (
-    <div>
-      <div className="text-xs uppercase tracking-wider text-faint">{label}</div>
-      <div className="num mt-1 text-lg font-semibold text-fg">{value}</div>
-      {hint && <div className="mt-0.5 text-xs text-muted">{hint}</div>}
+    <span className="inline-flex max-w-full items-center gap-2 font-mono text-[12.5px]">
+      {href ? (
+        <a href={href} target="_blank" rel="noreferrer" className="truncate text-azure hover:underline" title={value}>
+          {short}
+        </a>
+      ) : (
+        <span className="truncate text-paper" title={value}>
+          {short}
+        </span>
+      )}
+      <button
+        onClick={() => {
+          void navigator.clipboard.writeText(value);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1200);
+        }}
+        className="shrink-0 text-[10px] uppercase tracking-wider text-faint hover:text-paper"
+        aria-label="Copy"
+      >
+        {copied ? "copied" : "copy"}
+      </button>
+    </span>
+  );
+}
+
+/** Always visible: this is a test network and nothing is real money. */
+export function NetworkBadge({ compact = false }: { compact?: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.12em] text-dim">
+      <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-stream" />
+      {config.network}
+      {!compact && <span className="text-faint">· test ADA · no real funds</span>}
+    </span>
+  );
+}
+
+/** Claimed (solid), vested but unclaimed (light) and still locked (track). */
+export function VestingBar({
+  claimedPct,
+  vestedPct,
+  className = "",
+}: {
+  claimedPct: number;
+  vestedPct: number;
+  className?: string;
+}) {
+  return (
+    <div className={cx("relative h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]", className)}>
+      <div className="absolute inset-y-0 left-0 rounded-full bg-azure/35" style={{ width: `${Math.min(100, vestedPct)}%` }} />
+      <div className="absolute inset-y-0 left-0 rounded-full bg-azure" style={{ width: `${Math.min(100, claimedPct)}%` }} />
     </div>
   );
 }
 
-export function DemoBanner() {
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: [T, string][];
+  onChange: (v: T) => void;
+}) {
   return (
-    <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber/25 bg-amber/5 px-4 py-3 text-sm text-amber">
-      <span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-amber" />
-      <span>
-        <b className="font-semibold">Demo data.</b> Add a free Blockfrost or Koios key on the Preprod proof page to see
-        live listings. These samples show how a listing is priced.
-      </span>
+    <div className="inline-flex rounded-full border border-white/10 bg-white/[0.02] p-1 text-[13px]">
+      {options.map(([k, label]) => (
+        <button
+          key={k}
+          onClick={() => onChange(k)}
+          className={cx(
+            "rounded-full px-3.5 py-1.5 transition",
+            value === k ? "bg-white/[0.08] text-paper" : "text-mute hover:text-paper",
+          )}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
+}
+
+export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="label">{label}</span>
+      <div className="mt-2">{children}</div>
+      {hint && <span className="mt-1.5 block text-xs text-mute">{hint}</span>}
+    </label>
+  );
+}
+
+export const inputCls =
+  "w-full rounded-xl border border-white/10 bg-ink/70 px-3.5 py-2.5 text-sm text-paper outline-none transition placeholder:text-faint focus:border-cobalt/70";
+
+export function Spinner() {
+  return <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-azure border-t-transparent" />;
 }
