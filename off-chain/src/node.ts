@@ -12,6 +12,7 @@ import {
   YaciProvider,
 } from "@meshsdk/core";
 
+import { blockfrostAt } from "./endpoint.js";
 import { LefturContract } from "./leftur.js";
 import { chainTime, ProtocolSettings, type SettingsDeployment } from "./settings.js";
 
@@ -36,13 +37,15 @@ const demeterUrl = (network: Network, apiKey: string) =>
 //     YaciProvider against its Blockfrost-compatible API; no API key is
 //     needed, and the devnet's faucet (YACI_ADMIN_URL) can fund wallets.
 //   • INDEXER_URL absent → a public provider, chosen by the first key set:
-//     BLOCKFROST_API_KEY (Blockfrost), KOIOS_API_KEY (Koios), or
+//     BLOCKFROST_URL (any Blockfrost-compatible endpoint, e.g. a Demeter
+//     port), BLOCKFROST_API_KEY (Blockfrost), KOIOS_API_KEY (Koios), or
 //     DEMETER_API_KEY (Demeter's Blockfrost-compatible API).
+//   Each may be prefixed with the network (MAINNET_BLOCKFROST_URL, …).
 export type ChainProvider = BlockfrostProvider | YaciProvider | KoiosProvider;
 
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
-  | { kind: "blockfrost"; url: string }
+  | { kind: "blockfrost"; url: string; apiKey?: string }
   | { kind: "blockfrost-key"; key: string }
   | { kind: "koios"; network: Network; token: string };
 
@@ -76,7 +79,7 @@ export function loadEnv(
   }
 
   const network = (process.env.CARDANO_NETWORK ?? "preview") as Network;
-  const mnemonicRaw = process.env.MNEMONIC ?? "";
+  const mnemonicRaw = envVar(network, "MNEMONIC");
   const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
 
   const missing: string[] = [];
@@ -89,17 +92,30 @@ export function loadEnv(
     const adminUrl = (process.env.YACI_ADMIN_URL ?? "").trim();
     provider = { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined };
   } else {
-    const blockfrost = (process.env.BLOCKFROST_API_KEY ?? "").trim();
-    const koios = (process.env.KOIOS_API_KEY ?? "").trim();
-    const demeter = (process.env.DEMETER_API_KEY ?? "").trim();
-    if (blockfrost) {
+    const blockfrost = envVar(network, "BLOCKFROST_API_KEY");
+    const koios = envVar(network, "KOIOS_API_KEY");
+    const demeter = envVar(network, "DEMETER_API_KEY");
+    // Any Blockfrost-compatible endpoint given as a full URL, such as a
+    // Demeter port (https://….blockfrost-m1.demeter.run/api/v0).
+    const blockfrostUrl = envVar(network, "BLOCKFROST_URL");
+    if (blockfrostUrl) {
+      // DEMETER_API_KEY, when set, is sent with each request (a Demeter port).
+      provider = { kind: "blockfrost", url: blockfrostUrl, apiKey: demeter || undefined };
+    } else if (blockfrost) {
+      // Blockfrost project ids are per network and say which in their prefix.
+      const keyNetwork = /^(mainnet|preprod|preview)/.exec(blockfrost)?.[1];
+      if (keyNetwork && keyNetwork !== network) {
+        missing.push(
+          `a ${network} Blockfrost key (BLOCKFROST_API_KEY is a ${keyNetwork} key; set ${network.toUpperCase()}_BLOCKFROST_API_KEY)`,
+        );
+      }
       provider = { kind: "blockfrost-key", key: blockfrost };
     } else if (koios) {
       provider = { kind: "koios", network, token: koios };
     } else {
       if (!demeter) {
         missing.push(
-          "BLOCKFROST_API_KEY, KOIOS_API_KEY or DEMETER_API_KEY (or start a local devnet: INDEXER_URL)",
+          "BLOCKFROST_URL, BLOCKFROST_API_KEY, KOIOS_API_KEY or DEMETER_API_KEY (or start a local devnet: INDEXER_URL)",
         );
       }
       provider = {
@@ -110,7 +126,7 @@ export function loadEnv(
   }
 
   // A signing wallet is needed in both modes.
-  if (!mnemonicRaw.trim()) missing.push("MNEMONIC");
+  if (!mnemonicRaw) missing.push(network === "mainnet" ? "MAINNET_MNEMONIC (or MNEMONIC)" : "MNEMONIC");
   if (missing.length > 0) return { ok: false, missing };
 
   return {
@@ -119,9 +135,18 @@ export function loadEnv(
       network,
       networkId: NETWORK_IDS[network],
       provider,
-      mnemonic: mnemonicRaw.trim().split(/\s+/),
+      mnemonic: mnemonicRaw.split(/\s+/),
     },
   };
+}
+
+/**
+ * Read a secret for one network: `<NETWORK>_<NAME>` (e.g. MAINNET_MNEMONIC,
+ * PREPROD_BLOCKFROST_API_KEY) wins over the plain `<NAME>`, so one
+ * .env.local can hold a test wallet and a mainnet wallet side by side.
+ */
+export function envVar(network: string, name: string): string {
+  return (process.env[`${network.toUpperCase()}_${name}`] ?? process.env[name] ?? "").trim();
 }
 
 /** Construct the chain provider described by the resolved environment. */
@@ -137,7 +162,7 @@ export function createProvider(config: ProviderConfig): ChainProvider {
     return new KoiosProvider(config.network === "mainnet" ? "api" : config.network, config.token);
   }
   // A URL (not a project id) selects Mesh's custom-endpoint mode.
-  return new BlockfrostProvider(config.url);
+  return config.apiKey ? blockfrostAt(config.url, config.apiKey) : new BlockfrostProvider(config.url);
 }
 
 /**
