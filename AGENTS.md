@@ -82,6 +82,8 @@ linear vesting streams. Its specification is [`spec/leftur.md`](spec/leftur.md).
   and the vesting vault (`spend`), one script. Claims delegate to
   contracts-library `vesting/linear`.
 - `on-chain/validators/leftur_market.ak`: the atomic discount-swap market.
+- `on-chain/validators/leftur_offer.ak`: bids on a Position NFT, accepted
+  atomically by its holder.
 - Both read Leftur's parameters (pause, treasury, fee rates) from a
   contracts-library **Settings** UTxO, authenticated by the NFT whose policy
   and name are the validators' parameters.

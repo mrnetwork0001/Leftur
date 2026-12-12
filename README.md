@@ -48,6 +48,27 @@ counterparty.
    shown in the app before buying.
 5. **Cancel.** The seller can take the NFT back at any time before it sells.
 
+Beyond the basic lifecycle:
+
+- **Payroll.** A sponsor opens up to 40 streams in one transaction, one
+  Position NFT per recipient, with a single creation-fee payment
+  (`CreateMany`).
+- **Partial sale.** A holder splits a position in two: the NFT is burned and
+  two new ones are minted, each controlling its proportional share of the
+  locked funds on the same schedule. One half can be listed and the other
+  kept (`SplitPosition`).
+- **Offers.** A buyer locks a bid for a specific Position NFT in
+  `leftur_offer`. The holder accepts in one transaction that delivers the NFT
+  to the bidder and the fee to the treasury, or the bidder withdraws.
+- **Certificate.** Every Position NFT carries CIP-25 metadata with a small
+  on-chain picture, so wallets show it as a vesting certificate.
+- **Revenue page.** The app reads the fees the treasury has earned straight
+  from the chain.
+- **Attack lab.** The app builds the attacks from `SECURITY.md` against a
+  live listing and shows the validator refusing each one. Nothing is signed
+  or submitted. It found a real bug during development (threat 9 in
+  `SECURITY.md`), which was fixed and redeployed.
+
 The full protocol (validators, datums, redeemers, transactions and
 invariants) is in [`spec/leftur.md`](spec/leftur.md). The threat model and the
 tests that cover it are in [`SECURITY.md`](SECURITY.md).
@@ -60,14 +81,17 @@ transaction by hand.
 
 | Fee | Rate (default) | Paid on | Enforced by |
 |-----|----------------|---------|-------------|
-| Trade fee | **0.50 %** of the ask (`trade_fee_bps = 50`) | Every secondary-market sale | `leftur_market` `Buy` |
-| Creation fee | **0.25 %** of each locked asset (`create_fee_bps = 25`) | Every new stream | `leftur_vault` `mint` (`Create`) |
+| Trade fee | **0.50 %** of the price (`trade_fee_bps = 50`) | Every sale: a bought listing or an accepted offer | `leftur_market` `Buy`, `leftur_offer` `Accept` |
+| Creation fee | **0.25 %** of each locked asset (`create_fee_bps = 25`) | Every new stream, single or in a payroll batch | `leftur_vault` `mint` (`Create`, `CreateMany`) |
 
 - The Settings admin can change either rate through contracts-library's
   propose/apply flow. The validators reject any rate above **10 %**, even if
   the admin key is compromised.
-- Pausing stops new streams and trades. It never blocks claims, cancels or
-  recovery.
+- Pausing stops new streams and trades. It never blocks claims, cancels,
+  recovery, splits or offer withdrawals.
+- An ADA output cannot be smaller than the ledger minimum, so the SDK pays fee
+  outputs of at least 1.5 ADA. On small ADA trades the treasury therefore
+  receives more than the percentage the validator requires.
 - **Who pays:**
   - Catalyst-funded teams and DAOs paying contributors in streams.
   - Token projects with team and investor locks.
@@ -180,15 +204,18 @@ just test    # Aiken unit + property tests, SDK unit tests, Yaci DevKit end-to-e
 
 `just test` runs three suites:
 
-- **On-chain:** 66 Aiken tests (58 unit and 8 property-based) for
-  `leftur_vault` and `leftur_market`. They cover the happy paths and every
-  attack in [`SECURITY.md`](SECURITY.md).
-- **Off-chain:** unit tests for datum encoding, pricing and Settings.
+- **On-chain:** 121 Aiken tests (107 unit and 14 property-based) for
+  `leftur_vault`, `leftur_market` and `leftur_offer`. They cover the happy
+  paths and every attack in [`SECURITY.md`](SECURITY.md).
+- **Off-chain:** unit tests for datum encoding, NFT naming, pricing, Settings
+  and the activity reader behind the Revenue page.
 - **Devnet end-to-end:** starts a throwaway [Yaci DevKit](https://devkit.yaci.xyz)
   devnet and runs the full lifecycle with real transactions. The steps are:
   Settings, create, partial claim, list, cancel, relist, buy with the fee to
-  the treasury, and final claim with the burn. It then checks the treasury
-  output and that the NFT was burned, and tears the devnet down.
+  the treasury, a two-stream batch, a split, an offer that is accepted, an
+  offer that is withdrawn, and the final claims with their burns. It then
+  checks both treasury fee outputs, that every stream is closed and every NFT
+  burned, and tears the devnet down.
 
 The same build and test run in GitHub Actions
 ([`.github/workflows/test.yml`](.github/workflows/test.yml)).
@@ -202,17 +229,18 @@ just smoke-preprod 12          # full lifecycle over a 12-minute stream; record 
 ```
 
 The off-chain CLI also drives each step by hand. See
-`just -f off-chain/Justfile --list` for `create`, `claim`, `list`, `buy`,
-`cancel`, `streams`, `listings`, `pause` and `unpause`.
+`just -f off-chain/Justfile --list` for `create`, `batch`, `claim`, `split`,
+`list`, `buy`, `cancel`, `offer`, `accept`, `withdraw`, `streams`,
+`listings`, `offers`, `pause` and `unpause`.
 
 ## Repository layout
 
 ```
 leftur/
-├── on-chain/      Aiken validators: leftur_vault (Position NFT policy + vault), leftur_market
+├── on-chain/      Aiken validators: leftur_vault (Position NFT policy + vault), leftur_market, leftur_offer
 ├── off-chain/     MeshJS SDK (LefturContract), CLI, lifecycle runner, tests
 ├── devnet/        Yaci DevKit devnet + end-to-end test harness
-├── frontend/      Vite + React + Tailwind dApp (Preprod)
+├── frontend/      Vite + React + Tailwind dApp (Preprod and Mainnet)
 ├── deployments/   Script hashes and tx hashes per network
 ├── blueprint/     CIP-57 blueprint (build output of on-chain/)
 └── spec/          Protocol specification
@@ -221,8 +249,12 @@ leftur/
 ## Status and limits
 
 - Hackathon software, built on the contracts-library beta.
-- The frontend and CLI create single-asset streams. The validators already
-  accept multi-asset bundles.
+- The app and CLI create single-asset streams (ADA or one native token). The
+  validators already accept multi-asset bundles.
+- An offer is for the position as it stands when accepted: the holder can
+  claim what has vested first, so bidders should set short expiries.
+- The scripts travel in each transaction, so a payroll batch is bounded by
+  the 16 KB transaction size well below the validator's limit of 40.
 - After a stream's recovery time (default: end + 90 days), its creator can
   recover anything not claimed. The app shows this date on every listing and
   position.
