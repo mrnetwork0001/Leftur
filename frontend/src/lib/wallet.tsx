@@ -57,6 +57,8 @@ type Ctx = {
 const C = createContext<Ctx | null>(null);
 // The burner key is test-network only: a seed phrase in localStorage must never hold real ADA.
 const BURNER_KEY = "leftur.burner.mnemonic";
+// Set while the burner is the linked wallet, so a page reload links it again.
+const BURNER_LINKED_KEY = "leftur.burner.linked";
 
 function discover(): InstalledWallet[] {
   const c = injected();
@@ -119,6 +121,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         const builder = new TxBuilder({ network: config.network, provider: provider ?? undefined });
         const { changeAddress } = await builder.readPayer(api);
         setConnection({ kind: "cip30", id, name: w.name, icon: w.icon, address: changeAddress, api });
+        localStorage.removeItem(BURNER_LINKED_KEY);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       } finally {
@@ -152,6 +155,15 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     });
     await wallet.init();
     setConnection({ kind: "burner", address: await wallet.getChangeAddress(), wallet });
+    localStorage.setItem(BURNER_LINKED_KEY, "1");
+  }, [provider]);
+
+  // A reload forgets the linked wallet. The burner needs no approval, so link it again.
+  useEffect(() => {
+    if (connection.kind === "none" && config.testnet && provider && localStorage.getItem(BURNER_LINKED_KEY)) {
+      void useBurner();
+    }
+    // Only on load and when the provider changes: a manual disconnect must stay disconnected.
   }, [provider]);
 
   const value: Ctx = {
@@ -173,7 +185,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     bump: () => setVersion((v) => v + 1),
     connect,
     useBurner,
-    disconnect: () => setConnection({ kind: "none" }),
+    disconnect: () => {
+      localStorage.removeItem(BURNER_LINKED_KEY);
+      setConnection({ kind: "none" });
+    },
   };
   return <C.Provider value={value}>{children}</C.Provider>;
 }
