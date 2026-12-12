@@ -290,3 +290,250 @@ input[type="range"] {
 .doc .callout p {
   color: var(--color-paper);
 }
+
+/* ---------------------------------------------------------------------------
+   Landing motion. Every hidden-before-reveal state is scoped to html.js-reveal,
+   which useReveal() adds only when IntersectionObserver exists and the visitor
+   allows motion; `.in` is added once per element. Transform, opacity and
+   clip-path only. Reduced motion: the global rule above turns it all off.
+   --------------------------------------------------------------------------- */
+
+/* section heads: the label types in, its hairline draws, then each word rises
+   out of its own line mask, then the paragraph fades up */
+.rw {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding: 0 0.09em 0.14em 0;
+  margin: 0 -0.09em -0.14em 0;
+}
+.rw > span {
+  display: inline-block;
+}
+.js-reveal [data-rv="head"] .label {
+  clip-path: inset(0 100% 0 0);
+}
+.js-reveal [data-rv="head"] .eb-line {
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.js-reveal [data-rv="head"] .rw > span {
+  transform: translate3d(0, 108%, 0);
+}
+.js-reveal [data-rv="head"] .sub {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+}
+.js-reveal [data-rv="head"].in .label {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 0.6s steps(18, end);
+}
+.js-reveal [data-rv="head"].in .eb-line {
+  transform: none;
+  transition: transform 0.5s var(--ease-out-soft) 0.15s;
+}
+.js-reveal [data-rv="head"].in .rw > span {
+  transform: none;
+  transition: transform 0.85s cubic-bezier(0.16, 0.84, 0.24, 1) calc(0.25s + var(--w, 0) * 55ms);
+}
+.js-reveal [data-rv="head"].in .sub {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.7s ease 0.55s,
+    transform 0.7s var(--ease-out-soft) 0.55s;
+}
+
+/* a single block rises; a group's children rise in sequence */
+.js-reveal [data-rv="rise"],
+.js-reveal [data-rv="stagger"] > * {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+}
+.js-reveal [data-rv="rise"].in,
+.js-reveal [data-rv="stagger"].in > * {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.65s ease calc(var(--i, 0) * 90ms),
+    transform 0.8s var(--ease-out-soft) calc(var(--i, 0) * 90ms);
+}
+/* variants: slide in from the side */
+.js-reveal [data-rv="stagger"][data-from="left"] > * {
+  transform: translate3d(-18px, 0, 0);
+}
+.js-reveal [data-rv="stagger"][data-from="right"] > * {
+  transform: translate3d(24px, 0, 0);
+}
+
+/* lifecycle: each step's number lights up in order, with one ring pulse */
+.js-reveal .flow .step-n {
+  border-color: rgb(255 255 255 / 0.1);
+  background: transparent;
+  color: var(--color-faint);
+}
+.js-reveal .flow.in .step-n {
+  border-color: rgb(47 91 255 / 0.4);
+  background: rgb(47 91 255 / 0.1);
+  color: var(--color-azure);
+  transition:
+    color 0.3s ease calc(var(--i, 0) * 160ms + 0.35s),
+    background 0.3s ease calc(var(--i, 0) * 160ms + 0.35s),
+    border-color 0.3s ease calc(var(--i, 0) * 160ms + 0.35s);
+}
+.js-reveal .flow.in .step-n::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 0 rgb(47 91 255 / 0.55);
+  animation: ring 0.9s ease-out calc(var(--i, 0) * 160ms + 0.35s) both;
+}
+@keyframes ring {
+  from {
+    box-shadow: 0 0 0 0 rgb(47 91 255 / 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 12px rgb(47 91 255 / 0);
+  }
+}
+
+/* refusals: each ✕ stamps down after its row arrives; the test name types in */
+.js-reveal .refusals .stamp-x,
+.js-reveal .refusals .test-name {
+  opacity: 0;
+}
+.js-reveal .refusals.in .stamp-x {
+  animation: land 0.45s var(--ease-out-soft) calc(var(--i, 0) * 90ms + 0.3s) both;
+}
+.js-reveal .refusals.in .test-name {
+  animation: type-in 0.7s steps(24, end) calc(var(--i, 0) * 90ms + 0.45s) both;
+}
+@keyframes land {
+  0% {
+    opacity: 0;
+    transform: scale(1.9) rotate(-18deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.92) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes type-in {
+  from {
+    opacity: 1;
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* status lists: each tick lands in order */
+.js-reveal .ticks li {
+  opacity: 0;
+  transform: translate3d(-8px, 0, 0);
+}
+.js-reveal .ticks.in li {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.45s ease calc(var(--i, 0) * 80ms + 0.2s),
+    transform 0.55s var(--ease-out-soft) calc(var(--i, 0) * 80ms + 0.2s);
+}
+.js-reveal .ticks.in li > span:first-child {
+  display: inline-block;
+  animation: land 0.45s var(--ease-out-soft) calc(var(--i, 0) * 80ms + 0.3s) both;
+}
+
+/* stack tiles: the logo chips pop in */
+.js-reveal [data-rv="stagger"] .chip {
+  transform: scale(0.6);
+  opacity: 0;
+}
+.js-reveal [data-rv="stagger"].in .chip {
+  transform: none;
+  opacity: 1;
+  transition:
+    transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--i, 0) * 90ms + 0.25s),
+    opacity 0.3s ease calc(var(--i, 0) * 90ms + 0.25s);
+}
+
+/* cards: lift on hover (uses `translate`, so it never fights the reveal's transform) */
+.lift {
+  transition:
+    translate 0.3s var(--ease-out-soft),
+    box-shadow 0.3s ease;
+}
+.lift:hover {
+  translate: 0 -4px;
+  box-shadow:
+    inset 0 0 0 1px rgb(80 120 255 / 0.35),
+    inset 0 1px 0 rgb(170 190 255 / 0.3),
+    0 30px 60px -28px rgb(47 91 255 / 0.35);
+}
+.chip {
+  transition: rotate 0.4s var(--ease-out-soft);
+}
+.lift:hover .chip {
+  rotate: -8deg;
+}
+.lift:hover .chip + .chip {
+  rotate: 8deg;
+}
+
+/* spotlight: a soft cobalt light follows the cursor across a card */
+.js-reveal .glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgb(47 91 255 / 0.11), transparent 45%);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.js-reveal .glass:hover::after {
+  opacity: 1;
+}
+
+/* the closing panel's glow breathes */
+.breathe {
+  animation: breathe 6s ease-in-out infinite;
+}
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+/* the page "vests" as it scrolls: a hairline under the header */
+.scroll-vest {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: calc(3.5rem + env(safe-area-inset-top));
+  z-index: 29;
+  height: 2px;
+  pointer-events: none;
+  transform-origin: left;
+  transform: scaleX(var(--p, 0));
+  background: linear-gradient(90deg, rgb(47 91 255 / 0.2), var(--color-cobalt) 70%, #b8c8ff);
+  box-shadow: 0 0 12px rgb(47 91 255 / 0.6);
+}
+@media (min-width: 768px) {
+  .scroll-vest {
+    top: 4rem;
+  }
+}
