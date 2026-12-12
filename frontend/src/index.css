@@ -169,6 +169,29 @@ body {
   color: #10162a;
 }
 
+/* Live position rail: light travels along the vested share while it streams. */
+.rail-flow {
+  background-image:
+    linear-gradient(100deg, transparent 0 35%, rgb(255 255 255 / 0.55) 50%, transparent 65% 100%),
+    linear-gradient(90deg, rgb(142 169 255 / 0.7), var(--color-stream));
+  background-size: 180px 100%, 100% 100%;
+  background-repeat: no-repeat;
+  animation: rail-flow 2.2s linear infinite;
+}
+@keyframes rail-flow {
+  from {
+    background-position: -180px 0, 0 0;
+  }
+  to {
+    background-position: calc(100% + 180px) 0, 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail-flow {
+    animation: none;
+  }
+}
+
 /* Sliders: a thin rail and a ringed knob in the house colours. */
 input[type="range"] {
   appearance: none;
@@ -577,4 +600,10 @@ input[type="range"]:focus-visible {
   .scroll-vest {
     top: 4rem;
   }
+}
+
+/* Native date pickers and their icons follow the dark theme. */
+input[type="datetime-local"],
+input[type="date"] {
+  color-scheme: dark;
 }
