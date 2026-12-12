@@ -50,10 +50,14 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
       streamLovelace: 100_000_000n,
       durationMs: 90_000,
       fundLovelace: 150_000_000n,
+      returnFunds: true,
       log: console.log,
     });
 
-    for (const step of ["settings", "create", "claim-partial", "list", "cancel", "relist", "buy", "claim-final"]) {
+    for (const step of [
+      "settings", "create", "claim-partial", "list", "cancel", "relist", "buy", "claim-final",
+      "return-contributor", "return-buyer",
+    ]) {
       expect(r.txs[step], step).toMatch(/^[0-9a-f]{64}$/);
     }
 
@@ -65,7 +69,11 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
     // The stream is closed: no vault UTxO left and the Position NFT is burned.
     expect(await r.leftur.findStream(r.position)).toBeUndefined();
-    const buyerUtxos = await provider.fetchAddressUTxOs(r.buyer);
-    expect(buyerUtxos.some((u) => u.output.amount.some((a) => a.unit.endsWith(r.position)))).toBe(false);
+    const operatorUtxos = await provider.fetchAddressUTxOs(address);
+    expect(operatorUtxos.some((u) => u.output.amount.some((a) => a.unit.endsWith(r.position)))).toBe(false);
+
+    // Everything the helper wallets held went back to the operator.
+    expect(await provider.fetchAddressUTxOs(r.contributor)).toHaveLength(0);
+    expect(await provider.fetchAddressUTxOs(r.buyer)).toHaveLength(0);
   }, 900_000);
 });

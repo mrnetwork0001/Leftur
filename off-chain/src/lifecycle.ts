@@ -28,6 +28,13 @@ export type LifecycleOptions = {
   durationMs: number;
   /** How much ADA to send each of the contributor and buyer wallets. */
   fundLovelace: bigint;
+  /**
+   * Seed phrases for the contributor and buyer wallets. Default: fresh ones,
+   * never stored. Pass saved ones on a paid network so funds stay recoverable.
+   */
+  wallets?: { contributor: string[]; buyer: string[] };
+  /** Send whatever the contributor and buyer wallets hold back to the operator at the end. */
+  returnFunds?: boolean;
   log?: (msg: string) => void;
   /** Called after every confirmed step, e.g. to persist progress. */
   onStep?: (step: string, txHash: string) => void;
@@ -64,9 +71,13 @@ export function describeError(e: unknown): string {
   return parts.join(" | ").slice(0, 3000);
 }
 
-function freshWallet(provider: ChainProvider, networkId: 0 | 1): MeshWallet {
+/** A new 24-word seed phrase. */
+export function brewWords(): string[] {
   const brewed = MeshWallet.brew();
-  const words = Array.isArray(brewed) ? brewed : String(brewed).split(" ");
+  return Array.isArray(brewed) ? brewed : String(brewed).split(" ");
+}
+
+export function walletFrom(provider: ChainProvider, networkId: 0 | 1, words: string[] = brewWords()): MeshWallet {
   return new MeshWallet({
     networkId,
     fetcher: provider,
@@ -112,8 +123,8 @@ export async function runLifecycle(o: LifecycleOptions): Promise<LifecycleResult
   const treasury = params.treasury;
 
   // 2. Two fresh wallets, funded by the operator.
-  const contributorWallet = freshWallet(o.provider, o.networkId);
-  const buyerWallet = freshWallet(o.provider, o.networkId);
+  const contributorWallet = walletFrom(o.provider, o.networkId, o.wallets?.contributor);
+  const buyerWallet = walletFrom(o.provider, o.networkId, o.wallets?.buyer);
   await contributorWallet.init();
   await buyerWallet.init();
   const contributor = await contributorWallet.getChangeAddress();
@@ -195,6 +206,18 @@ export async function runLifecycle(o: LifecycleOptions): Promise<LifecycleResult
   log(`  claiming ${Number(final.claimed.lovelace) / 1e6} ADA (final, burns the Position NFT)`);
   await submit("claim-final", final.built, buyer);
 
+  // 8. Optionally hand back what the two helper wallets still hold.
+  if (o.returnFunds) {
+    for (const [step, wallet] of [
+      ["return-contributor", contributorWallet],
+      ["return-buyer", buyerWallet],
+    ] as const) {
+      const built = await returnAll(o.provider, o.network, wallet, operatorAddress);
+      // The output lands at the operator: wait for it there.
+      if (built) await submit(step, built, operatorAddress);
+    }
+  }
+
   return {
     settings: deployment,
     leftur: operator,
@@ -205,4 +228,20 @@ export async function runLifecycle(o: LifecycleOptions): Promise<LifecycleResult
     fee: bought.fee,
     position: created.position,
   };
+}
+
+/**
+ * A transaction sending everything `wallet` holds to `to` (fee taken from it),
+ * or null when the wallet is empty.
+ */
+export async function returnAll(
+  provider: ChainProvider,
+  network: NetworkInput,
+  wallet: MeshWallet,
+  to: string,
+): Promise<BuiltTx | null> {
+  const utxos = await provider.fetchAddressUTxOs(await wallet.getChangeAddress());
+  if (utxos.length === 0) return null;
+  const builder = new TxBuilder({ network, provider });
+  return builder.build([], { payer: wallet, sendAllTo: to });
 }
