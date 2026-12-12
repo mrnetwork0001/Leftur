@@ -192,7 +192,7 @@ export function Create() {
           <Glass className="overflow-hidden">
             <GlassHead title="Unlock curve" meta="linear, floored per block" />
             <div className="px-3 pb-4 pt-2">
-              <VestingChart s={preview.stream} now={Date.now()} height={150} />
+              <VestingChart s={preview.stream} height={190} decimals={asset.decimals} ticker={asset.ticker} />
             </div>
           </Glass>
         </div>

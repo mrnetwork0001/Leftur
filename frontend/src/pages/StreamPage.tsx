@@ -197,7 +197,7 @@ export function StreamPage() {
               <Stat label="Time left" value={fmtDuration(s.end - now)} hint={now < s.start ? "not started" : undefined} />
             </div>
             <div className="px-3 pb-4">
-              <VestingChart s={s} now={now} />
+              <VestingChart s={s} decimals={view.asset.decimals} ticker={view.asset.ticker} />
             </div>
           </Glass>
 

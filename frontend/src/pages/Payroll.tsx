@@ -359,8 +359,9 @@ export function Payroll() {
             <div className="px-3 pb-4 pt-2">
               <VestingChart
                 s={{ total: f.total, locked: f.total, start: f.s, end: Math.max(f.e, f.s + 1) }}
-                now={Date.now()}
-                height={150}
+                height={190}
+                decimals={asset.decimals}
+                ticker={asset.ticker}
               />
             </div>
           </Glass>
