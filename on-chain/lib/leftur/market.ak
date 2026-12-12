@@ -44,9 +44,15 @@ pub fn validate_buy(
     )
   }
 
-  and {
-    paid(datum.seller) >= datum.ask_amount - fee,
-    fee == 0 || paid(params.treasury) >= fee,
+  // A seller who is also the treasury is owed both parts at one address;
+  // counting the same outputs once for each would let a buyer skip the fee.
+  if datum.seller == params.treasury {
+    paid(datum.seller) >= datum.ask_amount
+  } else {
+    and {
+      paid(datum.seller) >= datum.ask_amount - fee,
+      fee == 0 || paid(params.treasury) >= fee,
+    }
   }
 }
 

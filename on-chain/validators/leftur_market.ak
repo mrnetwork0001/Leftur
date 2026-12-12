@@ -139,6 +139,24 @@ test market_buy_underpaying_fee_fails() fail {
   )
 }
 
+// The seller is the treasury itself: both parts are owed at one address, and
+// paying only `ask - fee` there must not count for both.
+test market_buy_from_treasury_seller_skipping_fee_fails() fail {
+  run_buy(
+    ListingDatum { ..k.listing(None), seller: k.treasury() },
+    listing_ref,
+    buy_tx([pay(k.treasury(), k.ask - fee, listing_ref)], False),
+  )
+}
+
+test market_buy_from_treasury_seller_paying_in_full() {
+  run_buy(
+    ListingDatum { ..k.listing(None), seller: k.treasury() },
+    listing_ref,
+    buy_tx([pay(k.treasury(), k.ask, listing_ref)], False),
+  )
+}
+
 test market_buy_paying_fee_to_wrong_address_fails() fail {
   run_buy(
     k.listing(None),
