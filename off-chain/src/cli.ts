@@ -252,6 +252,20 @@ async function smoke(minutes = "12") {
   const existing = loadDeployment(env.network);
   let d: Deployment = existing ?? { network: env.network, settings: undefined as never, txs: {} };
   const sizes = smokeSizes(env.network);
+  // Stop before spending anything if the wallet cannot cover the whole run:
+  // both helper wallets (5 ADA collateral + their balance each), the stream,
+  // and a margin for fees and minimum-ADA outputs (plus Settings if new).
+  const needed = 2n * (sizes.fund + 5_000_000n) + sizes.stream + (existing ? 4_000_000n : 7_000_000n);
+  const balance = (await provider.fetchAddressUTxOs(address)).reduce(
+    (sum, u) => sum + BigInt(u.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? 0),
+    0n,
+  );
+  if (balance < needed) {
+    throw new Error(
+      `The wallet holds ${ada(balance)}; this run needs about ${ada(needed)}. ` +
+        "Fund it, or lower SMOKE_STREAM_ADA / SMOKE_FUND_ADA. Nothing was submitted.",
+    );
+  }
   const wallets = smokeWallets(env.network);
   console.log(`Running the full Leftur lifecycle on ${env.network} from ${address}`);
   console.log(
