@@ -1,3 +1,4 @@
+import { IconCheck } from "../components/Icons";
 import { useState, type ReactNode } from "react";
 import {
   Address,
@@ -77,6 +78,35 @@ const CLAIMS: Claim[] = [
     tx: "claim-final",
   },
   {
+    claim: "A payroll batch pays the creation fee for every stream it opens.",
+    where: "leftur_vault · mint CreateMany",
+    tests: ["create_many_paying_only_one_streams_fee_fails", "create_many_reusing_one_vault_for_two_nfts_fails", "prop_create_many_fee_short_is_rejected"],
+    tx: "batch-create",
+  },
+  {
+    claim: "Splitting a position moves no value out and changes no schedule.",
+    where: "leftur_vault · spend SplitPosition + mint MintSplit",
+    tests: ["split_with_inflated_totals_fails", "split_with_unfair_shares_fails", "prop_split_losing_one_lovelace_is_rejected"],
+    tx: "split",
+  },
+  {
+    claim: "An offer is paid out only if the bidder gets the NFT and the treasury its fee.",
+    where: "leftur_offer · spend Accept",
+    tests: ["offer_accept_without_delivering_the_nft_fails", "offer_accept_underpaying_fee_fails", "offer_one_nft_cannot_settle_two_offers"],
+    tx: "offer-accept",
+  },
+  {
+    claim: "Only the bidder can take an offer back.",
+    where: "leftur_offer · spend Withdraw",
+    tests: ["offer_withdraw_without_signature_fails", "offer_withdraw_by_seller_fails"],
+    tx: "offer-withdraw",
+  },
+  {
+    claim: "A sale by the treasury itself cannot skip the fee.",
+    where: "leftur_market · spend Buy, seller == treasury",
+    tests: ["market_buy_from_treasury_seller_skipping_fee_fails", "market_buy_from_treasury_seller_paying_in_full"],
+  },
+  {
     claim: "Pausing never blocks claims, cancels or recovery.",
     where: "LefturParams.paused checked in Create and Buy only",
     tests: ["market_cancel_is_allowed_while_paused", "create_while_paused_fails", "market_buy_while_paused_fails"],
@@ -91,6 +121,11 @@ const LIFECYCLE: [string, string][] = [
   ["cancel", "Listing cancelled by the seller"],
   ["relist", "Listed again"],
   ["buy", "Bought · fee to treasury"],
+  ["batch-create", "Payroll: two streams in one transaction"],
+  ["split", "Position split in two"],
+  ["offer", "Offer placed"],
+  ["offer-accept", "Offer accepted · NFT to bidder, fee to treasury"],
+  ["offer-withdraw", "A second offer withdrawn by its bidder"],
   ["claim-final", "Final claim · NFT burned"],
 ];
 
@@ -146,7 +181,7 @@ export function Verify() {
                   <div className="min-w-0 space-y-1">
                     {c.tests.map((t) => (
                       <div key={t} className="flex items-center gap-2 font-mono text-[11px] text-dim">
-                        <span className="text-stream">✓</span>
+                        <IconCheck className="text-stream" />
                         <span className="truncate" title={t}>
                           {t}
                         </span>
