@@ -1,0 +1,356 @@
+/* Hero options: one motion language for every hero visual.
+   - .float     the visual sways on a 9 s cycle; a soft shadow drifts under it
+   - .scan      a cobalt hairline sweeps down the main card every 4.2 s
+   - loops      each visual repeats on a ~5.4 s beat
+   - hover      everything holds still while the cursor is on the visual
+   Transform, opacity and clip-path only; reduced motion turns it all off. */
+
+.float {
+  position: relative;
+  animation: sway 9s ease-in-out infinite;
+  transform-origin: 50% 60%;
+  will-change: transform;
+}
+.float::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 8%;
+  right: 8%;
+  bottom: -34px;
+  height: 46px;
+  background: radial-gradient(50% 50% at 50% 50%, rgb(0 0 0 / 0.7), transparent 72%);
+  animation: sway-shadow 9s ease-in-out infinite;
+}
+@keyframes sway {
+  0%,
+  100% {
+    transform: translate3d(0, -7px, 0) rotate(1.4deg);
+  }
+  50% {
+    transform: translate3d(0, 7px, 0) rotate(-0.4deg);
+  }
+}
+@keyframes sway-shadow {
+  0%,
+  100% {
+    transform: translate3d(-12px, 6px, 0) scale(0.9, 1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: translate3d(12px, -4px, 0) scale(1.04, 0.8);
+    opacity: 0.55;
+  }
+}
+.stage:hover .float,
+.stage:hover .float::after,
+.stage:hover .float *,
+.stage:hover .float *::before,
+.stage:hover .float *::after {
+  animation-play-state: paused !important;
+}
+
+/* the verification hairline */
+.scan {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.scan::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent calc(100% - 46px),
+    rgb(47 91 255 / 0.1) calc(100% - 4px),
+    rgb(47 91 255 / 0.85) calc(100% - 1px),
+    transparent 100%
+  );
+  animation: scan 4.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes scan {
+  0% {
+    transform: translate3d(0, -100%, 0);
+    opacity: 0;
+  }
+  8%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+}
+
+/* A: the certificate prints, row by row; the previous one tears away over it */
+.printing .paper > * {
+  animation: print-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.printing .paper > :nth-child(2) {
+  animation-delay: 0.12s;
+}
+.printing .paper > :nth-child(3) {
+  animation-delay: 0.24s;
+}
+.printing .paper > :nth-child(4) {
+  animation-delay: 0.36s;
+}
+.printing .paper > :nth-child(5) {
+  animation: none;
+}
+.printing .paper > :nth-child(5) > div {
+  animation: stamp-down 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.9s both;
+}
+.printing .paper > :nth-child(6) {
+  animation-delay: 1.2s;
+}
+@keyframes print-in {
+  0% {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+    transform: translate3d(-6px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+    transform: none;
+  }
+}
+@keyframes stamp-down {
+  0% {
+    opacity: 0;
+    transform: rotate(-14deg) scale(1.35);
+  }
+  55% {
+    opacity: 1;
+    transform: rotate(-7deg) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-8deg) scale(1);
+  }
+}
+.tear {
+  transform-origin: 50% 0;
+  animation: tear 0.85s cubic-bezier(0.55, 0, 0.75, 0.2) forwards;
+}
+@keyframes tear {
+  to {
+    transform: translate3d(0, -52px, 0) rotate(-4deg);
+    opacity: 0;
+  }
+}
+
+/* B: the three streams flow */
+.flow-dash {
+  animation: flow-dash 1.6s linear infinite;
+}
+@keyframes flow-dash {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+.nft-pulse {
+  animation: nft-pulse 1.8s ease-in-out infinite;
+}
+@keyframes nft-pulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 1px rgb(80 120 255 / 0.25),
+      0 0 0 0 rgb(47 91 255 / 0);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 1px rgb(80 120 255 / 0.55),
+      0 0 34px -4px rgb(47 91 255 / 0.55);
+  }
+}
+
+/* C: the deck. Cards move by rank; the sold one stamps and leaves */
+.deck-card {
+  transition:
+    transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter 0.7s ease,
+    opacity 0.6s ease;
+}
+.sold-stamp {
+  animation: stamp-down 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* D: the atomic swap, a 5.4 s cycle */
+.swap-nft {
+  animation: swap-nft 5.4s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+.swap-ada {
+  animation: swap-ada 5.4s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+.swap-fee {
+  animation: swap-fee 5.4s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+@keyframes swap-nft {
+  0%,
+  18% {
+    left: 17%;
+    top: 46%;
+    opacity: 0;
+  }
+  24% {
+    opacity: 1;
+  }
+  40% {
+    left: 50%;
+    top: 22%;
+  }
+  58% {
+    left: 83%;
+    top: 46%;
+    opacity: 1;
+  }
+  66%,
+  100% {
+    left: 83%;
+    top: 46%;
+    opacity: 0;
+  }
+}
+@keyframes swap-ada {
+  0%,
+  18% {
+    left: 83%;
+    top: 54%;
+    opacity: 0;
+  }
+  24% {
+    opacity: 1;
+  }
+  40% {
+    left: 50%;
+    top: 78%;
+  }
+  58% {
+    left: 17%;
+    top: 54%;
+    opacity: 1;
+  }
+  66%,
+  100% {
+    left: 17%;
+    top: 54%;
+    opacity: 0;
+  }
+}
+@keyframes swap-fee {
+  0%,
+  38% {
+    left: 50%;
+    top: 74%;
+    opacity: 0;
+  }
+  42% {
+    opacity: 1;
+  }
+  58% {
+    left: 50%;
+    top: 93%;
+    opacity: 1;
+  }
+  64%,
+  100% {
+    left: 50%;
+    top: 93%;
+    opacity: 0;
+  }
+}
+/* the wallets' balances flip when the transfer lands */
+.before-swap {
+  animation: before-swap 5.4s steps(1, end) infinite;
+}
+.after-swap {
+  animation: after-swap 5.4s steps(1, end) infinite;
+}
+@keyframes before-swap {
+  0%,
+  58% {
+    opacity: 1;
+  }
+  59%,
+  97% {
+    opacity: 0;
+  }
+  98%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes after-swap {
+  0%,
+  58% {
+    opacity: 0;
+  }
+  59%,
+  97% {
+    opacity: 1;
+  }
+  98%,
+  100% {
+    opacity: 0;
+  }
+}
+.tx-capsule {
+  animation: tx-capsule 5.4s ease-in-out infinite;
+}
+@keyframes tx-capsule {
+  0%,
+  20%,
+  62%,
+  100% {
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.1),
+      0 0 0 0 rgb(47 91 255 / 0);
+  }
+  36%,
+  48% {
+    box-shadow:
+      inset 0 0 0 1px rgb(80 120 255 / 0.7),
+      0 0 40px -4px rgb(47 91 255 / 0.7);
+  }
+}
+.land-pulse {
+  animation: land-pulse 5.4s ease-out infinite;
+}
+@keyframes land-pulse {
+  0%,
+  56% {
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+  60% {
+    box-shadow:
+      inset 0 0 0 1px rgb(121 212 192 / 0.7),
+      0 0 30px -6px rgb(121 212 192 / 0.6);
+  }
+  80%,
+  100% {
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+}
+
+@media (max-width: 600px) {
+  .float {
+    animation-name: sway-sm;
+  }
+  @keyframes sway-sm {
+    0%,
+    100% {
+      transform: translate3d(0, -4px, 0) rotate(0.8deg);
+    }
+    50% {
+      transform: translate3d(0, 4px, 0) rotate(-0.2deg);
+    }
+  }
+}

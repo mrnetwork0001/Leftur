@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { WalletProvider } from "./lib/wallet";
 import { Landing } from "./pages/Landing";
+import { Heroes } from "./pages/heroes/Heroes";
 import { Exchange } from "./pages/Exchange";
 import { StreamPage } from "./pages/StreamPage";
 import { Create } from "./pages/Create";
@@ -16,6 +17,7 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<Landing />} />
+            <Route path="/heroes" element={<Heroes />} />
             <Route path="/exchange" element={<Exchange />} />
             <Route path="/market" element={<Navigate to="/exchange" replace />} />
             <Route path="/stream/:id" element={<StreamPage />} />
