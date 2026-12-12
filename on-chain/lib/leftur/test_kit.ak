@@ -9,7 +9,9 @@ use cardano/transaction.{
 }
 use contracts_library/settings/types.{SettingsDatum} as settings_types
 use contracts_library/vesting/types.{VestedAsset, VestingDatum} as vesting_types
-use leftur/types.{LefturParams, ListingDatum, PositionDatum, ProtocolSettings}
+use leftur/types.{
+  LefturParams, ListingDatum, OfferDatum, PositionDatum, ProtocolSettings,
+}
 
 // ---- identities -------------------------------------------------------------
 
@@ -196,4 +198,39 @@ pub fn listing_input(r: OutputReference, d: ListingDatum) -> Input {
       InlineDatum(d),
     ),
   )
+}
+
+// ---- offer fixtures ---------------------------------------------------------
+
+pub const offer_hash =
+  #"abababababababababababababababababababababababababababab"
+
+pub const bidder_key =
+  #"9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a"
+
+pub fn bidder() -> Address {
+  address.from_verification_key(bidder_key)
+}
+
+pub fn offer_address() -> Address {
+  address.from_script(offer_hash)
+}
+
+/// Offer 900 ADA for the stream.
+pub const bid = 900_000_000
+
+pub fn offer(expiry: Option<Int>) -> OfferDatum {
+  OfferDatum {
+    position_policy: vault_hash,
+    position: position(),
+    bidder: bidder(),
+    offer_policy: "",
+    offer_name: "",
+    offer_amount: bid,
+    expiry,
+  }
+}
+
+pub fn offer_input(r: OutputReference, d: OfferDatum) -> Input {
+  input(r, output(offer_address(), assets.from_lovelace(bid), InlineDatum(d)))
 }
