@@ -172,3 +172,121 @@ body {
 input[type="range"] {
   accent-color: var(--color-cobalt);
 }
+
+/* Docs article typography: plain HTML elements inside .doc get the house style. */
+.doc > * + * {
+  margin-top: 1.1rem;
+}
+.doc h2 {
+  margin-top: 3rem;
+  padding-top: 1.6rem;
+  border-top: 1px solid rgb(255 255 255 / 0.07);
+  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--color-paper);
+  scroll-margin-top: 6rem;
+}
+.doc h3 {
+  margin-top: 2rem;
+  font-size: 1.08rem;
+  font-weight: 600;
+  color: var(--color-paper);
+  scroll-margin-top: 6rem;
+}
+.doc p,
+.doc li {
+  font-size: 15.5px;
+  line-height: 1.75;
+  color: var(--color-dim);
+}
+.doc ul,
+.doc ol {
+  padding-left: 1.25rem;
+}
+.doc ul {
+  list-style: disc;
+}
+.doc ol {
+  list-style: decimal;
+}
+.doc li + li {
+  margin-top: 0.35rem;
+}
+.doc li::marker {
+  color: var(--color-faint);
+}
+.doc strong {
+  color: var(--color-paper);
+  font-weight: 600;
+}
+.doc a {
+  color: var(--color-azure);
+  text-decoration: underline;
+  text-decoration-color: rgb(142 169 255 / 0.35);
+  text-underline-offset: 3px;
+}
+.doc a:hover {
+  text-decoration-color: var(--color-azure);
+}
+.doc :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  padding: 0.12em 0.4em;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.06);
+  color: var(--color-paper);
+}
+.doc pre {
+  overflow-x: auto;
+  padding: 1rem 1.15rem;
+  border-radius: 14px;
+  background: rgb(5 7 12 / 0.8);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--color-paper);
+}
+.doc .tw {
+  overflow-x: auto;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+}
+.doc table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.doc th {
+  padding: 0.7rem 1rem;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-mute);
+  background: rgb(255 255 255 / 0.025);
+}
+.doc td {
+  padding: 0.75rem 1rem;
+  vertical-align: top;
+  border-top: 1px solid rgb(255 255 255 / 0.06);
+  color: var(--color-dim);
+  line-height: 1.6;
+}
+.doc .callout {
+  padding: 0.9rem 1.1rem;
+  border-left: 3px solid var(--color-cobalt);
+  border-radius: 0 12px 12px 0;
+  background: rgb(47 91 255 / 0.07);
+}
+.doc .callout.warn {
+  border-left-color: var(--color-listed);
+  background: rgb(240 180 92 / 0.07);
+}
+.doc .callout p {
+  color: var(--color-paper);
+}

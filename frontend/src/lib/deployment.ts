@@ -18,6 +18,9 @@ export type Deployment = {
 
 const files = import.meta.glob<Deployment>("../../../deployments/*.json", { eager: true, import: "default" });
 
+/** The deployment record for any network, whichever one the app is on. */
+export const deploymentFor = (n: string): Deployment | null => byNetwork(n);
+
 const byNetwork = (n: string) => Object.entries(files).find(([path]) => path.endsWith(`/${n}.json`))?.[1] ?? null;
 
 /** The deployment on the network the app is on. */

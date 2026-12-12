@@ -7,6 +7,7 @@ import { StreamPage } from "./pages/StreamPage";
 import { Create } from "./pages/Create";
 import { Portfolio } from "./pages/Portfolio";
 import { Verify } from "./pages/Verify";
+import { DocsPage } from "./pages/docs/DocsPage";
 
 export default function App() {
   return (
@@ -21,6 +22,8 @@ export default function App() {
             <Route path="/create" element={<Create />} />
             <Route path="/portfolio" element={<Portfolio />} />
             <Route path="/verify" element={<Verify />} />
+            <Route path="/docs" element={<Navigate to="/docs/overview" replace />} />
+            <Route path="/docs/:slug" element={<DocsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
