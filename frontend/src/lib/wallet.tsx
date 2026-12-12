@@ -7,13 +7,15 @@ import {
   TxBuilder,
   type TxWallet,
 } from "@meshsdk/core";
-import { LefturContract, type SettingsRef } from "leftur-off-chain";
-import { config, loadProviderSettings, type ProviderSettings } from "./config";
+import { blockfrostAt, LefturContract, type SettingsRef } from "leftur-off-chain";
+import { config, loadProviderSettings, saveProviderSettings, type ProviderSettings } from "./config";
 import { deployment, type Deployment } from "./deployment";
 
-// Everything the app needs to talk to Preprod: the chain provider (the user's
-// own Blockfrost or Koios key), the deployment record, a wallet (CIP-30
-// extension or in-browser burner) and a LefturContract bound to them.
+// Everything the app needs to talk to the selected network (Preprod or
+// Mainnet, see config.ts): the chain provider (the user's own Blockfrost, Koios
+// or Blockfrost-compatible endpoint), the deployment record, a wallet (CIP-30
+// extension, or an in-browser burner on Preprod only) and a LefturContract
+// bound to them.
 
 type Cip30Wallet = { name: string; icon: string; enable(): Promise<Cip30WalletApi> };
 
@@ -53,6 +55,7 @@ type Ctx = {
 };
 
 const C = createContext<Ctx | null>(null);
+// The burner key is test-network only: a seed phrase in localStorage must never hold real ADA.
 const BURNER_KEY = "leftur.burner.mnemonic";
 
 function discover(): InstalledWallet[] {
@@ -63,6 +66,8 @@ function discover(): InstalledWallet[] {
 function makeProvider(s: ProviderSettings): Provider | null {
   if (!s.key) return null;
   if (s.provider === "koios") return new KoiosProvider(config.network === "mainnet" ? "api" : config.network, s.key);
+  // A Blockfrost-compatible endpoint, e.g. a Demeter port with its API key.
+  if (s.provider === "url") return blockfrostAt(s.key, s.apiKey);
   return new BlockfrostProvider(s.key);
 }
 
@@ -93,7 +98,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       address: deployment.settingsAddress ?? "",
     };
     try {
-      return new LefturContract({ provider, network: config.network, networkId: 0, settings, wallet: txWallet });
+      return new LefturContract({ provider, network: config.network, networkId: config.networkId, settings, wallet: txWallet });
     } catch {
       return null;
     }
@@ -107,7 +112,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       setError(null);
       try {
         const api = await w.enable();
-        if ((await api.getNetworkId()) !== 0) throw new Error("Switch your wallet to Preprod and try again.");
+        if ((await api.getNetworkId()) !== config.networkId) {
+          throw new Error(`Your wallet is on another network. Switch it to ${config.label} and try again.`);
+        }
         // Resolve the bech32 change address through Mesh.
         const builder = new TxBuilder({ network: config.network, provider: provider ?? undefined });
         const { changeAddress } = await builder.readPayer(api);
@@ -123,8 +130,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   const useBurner = useCallback(async () => {
     setError(null);
+    if (!config.testnet) {
+      setError("The burner wallet is Preprod only. On Mainnet, connect a wallet extension.");
+      return;
+    }
     if (!provider) {
-      setError("Add a Blockfrost or Koios key on the Preprod proof page first.");
+      setError(`Add a ${config.label} provider key on the Proof page first.`);
       return;
     }
     let words = localStorage.getItem(BURNER_KEY)?.split(" ");
@@ -134,7 +145,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(BURNER_KEY, words.join(" "));
     }
     const wallet = new MeshWallet({
-      networkId: 0,
+      networkId: config.networkId,
       fetcher: provider,
       submitter: provider,
       key: { type: "mnemonic", words },
@@ -151,7 +162,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     provider,
     providerSettings,
     setProviderSettings: (s) => {
-      localStorage.setItem("leftur.provider", JSON.stringify(s));
+      saveProviderSettings(s);
       setPS(s);
       setConnection({ kind: "none" });
     },

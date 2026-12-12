@@ -1,29 +1,80 @@
-// Runtime configuration, read from Vite env vars (see ../../.env.example).
-// Only VITE_-prefixed variables reach the browser bundle.
+// Runtime configuration: the network the app talks to, and the chain provider.
+// Build-time defaults come from Vite env vars (see ../../.env.example; only
+// VITE_-prefixed variables reach the browser bundle). The network switch in the
+// header and keys typed on the Proof page override them, per browser.
 
-export type ProviderKind = "blockfrost" | "koios";
+export type Network = "preprod" | "mainnet";
+/** blockfrost: a project id · koios: an API token · url: a Blockfrost-compatible endpoint (e.g. a Demeter port). */
+export type ProviderKind = "blockfrost" | "koios" | "url";
 
-const env = import.meta.env;
-
-export const config = {
-  network: (env.VITE_NETWORK ?? "preprod") as "preprod" | "preview" | "mainnet",
-  provider: (env.VITE_PROVIDER ?? "blockfrost") as ProviderKind,
-  blockfrostKey: (env.VITE_BLOCKFROST_KEY ?? "").trim(),
-  koiosKey: (env.VITE_KOIOS_KEY ?? "").trim(),
+export const NETWORKS: Record<Network, { label: string; id: 0 | 1; testnet: boolean; explorer: string }> = {
+  preprod: { label: "Preprod", id: 0, testnet: true, explorer: "https://preprod.cardanoscan.io" },
+  mainnet: { label: "Mainnet", id: 1, testnet: false, explorer: "https://cardanoscan.io" },
 };
 
-/** Keys typed into the in-app settings panel override the build-time env. */
-const OVERRIDE_KEY = "leftur.provider";
+const env = import.meta.env;
+const NETWORK_KEY = "leftur.network";
+const isNetwork = (v: unknown): v is Network => v === "preprod" || v === "mainnet";
 
-export type ProviderSettings = { provider: ProviderKind; key: string };
+/** ?network= in the URL, then the last choice in this browser, then VITE_NETWORK, then Preprod. */
+function initialNetwork(): Network {
+  try {
+    const q = new URLSearchParams(window.location.search).get("network");
+    if (isNetwork(q)) {
+      localStorage.setItem(NETWORK_KEY, q);
+      return q;
+    }
+    const saved = localStorage.getItem(NETWORK_KEY);
+    if (isNetwork(saved)) return saved;
+  } catch {
+    // no storage (private mode): fall through to the build default
+  }
+  return isNetwork(env.VITE_NETWORK) ? env.VITE_NETWORK : "preprod";
+}
+
+const network = initialNetwork();
+const N = network.toUpperCase();
+// VITE_MAINNET_BLOCKFROST_KEY etc. win; the unprefixed names are Preprod's.
+const envKey = (name: string) =>
+  String(env[`VITE_${N}_${name}`] ?? (network === "preprod" ? (env[`VITE_${name}`] ?? "") : "")).trim();
+
+export const config = {
+  network,
+  networkId: NETWORKS[network].id,
+  label: NETWORKS[network].label,
+  testnet: NETWORKS[network].testnet,
+  provider: (env.VITE_PROVIDER ?? "blockfrost") as ProviderKind,
+  blockfrostKey: envKey("BLOCKFROST_KEY"),
+  blockfrostUrl: envKey("BLOCKFROST_URL"),
+  /** Sent with requests to blockfrostUrl, e.g. a Demeter port's API key. */
+  endpointKey: envKey("DEMETER_API_KEY"),
+  koiosKey: envKey("KOIOS_KEY"),
+};
+
+/** Reload the app on another network. Wallet connections are per network, so they reset. */
+export function switchNetwork(next: Network) {
+  if (next === network) return;
+  localStorage.setItem(NETWORK_KEY, next);
+  const url = new URL(window.location.href);
+  url.searchParams.delete("network");
+  window.location.replace(url.toString());
+}
+
+/** Keys typed on the Proof page override the build-time env, one set per network. */
+const overrideKey = `leftur.provider.${network}`;
+
+/** For "url", `key` is the endpoint and `apiKey` the optional key sent with it. */
+export type ProviderSettings = { provider: ProviderKind; key: string; apiKey?: string };
 
 export function loadProviderSettings(): ProviderSettings {
   try {
-    const raw = localStorage.getItem(OVERRIDE_KEY);
+    // Keys saved before the network switch existed were Preprod keys.
+    const raw = localStorage.getItem(overrideKey) ?? (network === "preprod" ? localStorage.getItem("leftur.provider") : null);
     if (raw) return JSON.parse(raw) as ProviderSettings;
   } catch {
     // ignore malformed storage
   }
+  if (config.blockfrostUrl) return { provider: "url", key: config.blockfrostUrl, apiKey: config.endpointKey };
   return {
     provider: config.provider,
     key: config.provider === "koios" ? config.koiosKey : config.blockfrostKey,
@@ -31,13 +82,21 @@ export function loadProviderSettings(): ProviderSettings {
 }
 
 export function saveProviderSettings(s: ProviderSettings) {
-  localStorage.setItem(OVERRIDE_KEY, JSON.stringify(s));
+  localStorage.setItem(overrideKey, JSON.stringify(s));
 }
 
+/** A Blockfrost project id names its network in its prefix; flag a key for the wrong one. */
+export function keyNetworkMismatch(s: ProviderSettings): string | null {
+  if (s.provider !== "blockfrost") return null;
+  const k = /^(mainnet|preprod|preview)/.exec(s.key.trim())?.[1];
+  return k && k !== network ? k : null;
+}
+
+const base = NETWORKS[network].explorer;
 export const explorer = {
-  tx: (hash: string) => `https://${config.network}.cardanoscan.io/transaction/${hash}`,
-  address: (addr: string) => `https://${config.network}.cardanoscan.io/address/${addr}`,
-  policy: (id: string) => `https://${config.network}.cardanoscan.io/tokenPolicy/${id}`,
+  tx: (hash: string) => `${base}/transaction/${hash}`,
+  address: (addr: string) => `${base}/address/${addr}`,
+  policy: (id: string) => `${base}/tokenPolicy/${id}`,
 };
 
 export const FAUCET_URL = "https://docs.cardano.org/cardano-testnets/tools/faucet";
