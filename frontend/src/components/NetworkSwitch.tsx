@@ -94,21 +94,3 @@ export function NetworkSwitch() {
     </div>
   );
 }
-
-/** A thin warning strip shown on every page while the app is on Mainnet. */
-export function MainnetBanner() {
-  if (config.testnet) return null;
-  return (
-    <div className="border-b border-listed/25 bg-listed/[0.07]">
-      <div className="mx-auto flex max-w-page flex-wrap items-center justify-center gap-x-3 gap-y-1 px-5 py-2 text-center text-[12.5px] text-listed">
-        <span className="font-mono text-[10.5px] uppercase tracking-[0.14em]">Mainnet</span>
-        <span className="text-listed/90">
-          Real ADA. Leftur's contracts are not audited. Only lock or trade amounts you can afford to lose.
-        </span>
-        <button onClick={() => switchNetwork("preprod")} className="underline decoration-listed/40 underline-offset-2 hover:decoration-listed">
-          Back to Preprod
-        </button>
-      </div>
-    </div>
-  );
-}

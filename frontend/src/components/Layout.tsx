@@ -4,7 +4,7 @@ import { Logo, NetworkBadge } from "./ui";
 import { StackLogos } from "./StackLogos";
 import { WalletButton } from "./WalletButton";
 import { config, FAUCET_URL } from "../lib/config";
-import { MainnetBanner, NetworkSwitch } from "./NetworkSwitch";
+import { NetworkSwitch } from "./NetworkSwitch";
 
 const appLinks = [
   { to: "/exchange", label: "Exchange" },
@@ -66,7 +66,6 @@ export function Layout() {
             ))}
           </nav>
         )}
-        <MainnetBanner />
       </header>
 
       <main className="flex-1">
