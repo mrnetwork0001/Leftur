@@ -1,0 +1,21 @@
+{
+  "network": "mainnet",
+  "settings": {
+    "seedUtxo": {
+      "txHash": "e65cbf5d7637af6eeb23cfa77523c15705fa0ebbd3618b187a7c6da7dc059f0b",
+      "outputIndex": 0
+    },
+    "authKeyHash": "c30662734cfe273163ba90126c98167d318b551681eee7a224f75759",
+    "applyDelay": 0
+  },
+  "txs": {
+    "settings": "509ec3c64b46c37a4f7c0cb50878713f829878f3e1827c9321e11050ab501cca"
+  },
+  "settingsPolicyId": "c3eb4f8ec8834f692caa6f8aeab7f87862b97eda67610ab4a3414db0",
+  "settingsTokenName": "73657474696e6773",
+  "settingsAddress": "addr1w8p7knuwezp576fv4fhc464hlpux9wt7mfnkzz455dq5mvqxtgz3c",
+  "vaultHash": "2e316c4e2282c90b6c6d28cb891fed148c5d9e1ec9ccdb88afabaf8f",
+  "vaultAddress": "addr1wyhrzmzwy2pvjzmvd55vhzgla52gchv7rmyuekug4746lrc4ed3h2",
+  "marketHash": "ec01df8099c4b86f29b72617e880da989ed918c70a7ac9ef4b625f79",
+  "marketAddress": "addr1w8kqrhuqn8ztsmefkunp06yqm2vfakgccu984j00fd3977g2zwr6s"
+}
