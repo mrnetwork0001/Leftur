@@ -1,627 +1,502 @@
-import { Link } from "react-router-dom";
-import type { ReactNode } from "react";
-import { Badge, Button, Card } from "../components/ui";
-import { fmtPct, quote, YEAR_MS } from "../lib/yield";
+import { useState, type ReactNode } from "react";
+import { Certificate } from "../components/Certificate";
+import { LogoMark, STACK, StackLogos } from "../components/StackLogos";
+import { Transcript } from "../components/Transcript";
+import { Button, Display, Eyebrow, Glass, GlassHead, Pill, SectionHead } from "../components/ui";
+import { demoStreams, useNow } from "../lib/streams";
+import { useWallet } from "../lib/wallet";
 import { YieldCalculator } from "./landing/YieldCalculator";
-import { AnatomyDiagram, BuyTxDiagram, LifecycleTimeline } from "./landing/Diagrams";
 
-// Worked example used in the hero: a 10,000 ADA stream with 12 months left,
-// listed for 9,400 ADA.
-const example = { total: 10_000n, locked: 10_000n, start: 0, end: YEAR_MS };
-const exampleQuote = quote(example, 9_400, 0);
+// ---------------------------------------------------------------------------
+// Content
+// ---------------------------------------------------------------------------
 
-function Section({
-  id,
-  eyebrow,
-  title,
-  intro,
-  children,
-  tinted,
-}: {
-  id?: string;
-  eyebrow: string;
-  title: ReactNode;
-  intro?: ReactNode;
-  children: ReactNode;
-  tinted?: boolean;
-}) {
+const PROOF = [
+  ["66", "validator tests", "58 unit, 8 property-based"],
+  ["9", "devnet transactions", "full lifecycle in just test"],
+  ["1", "transaction per sale", "pay, fee and NFT move together"],
+  ["10%", "hard fee cap", "even for the Settings admin"],
+];
+
+const PEOPLE = [
+  {
+    who: "Grant recipients",
+    line: "A Catalyst or Intersect payout that unlocks over a year, while the team needs to pay for the work now.",
+  },
+  {
+    who: "DAO contributors",
+    line: "A salary paid as a stream. Rent is due monthly, the stream is not liquid until it vests.",
+  },
+  {
+    who: "Yield buyers",
+    line: "ADA holders who want a fixed rate without leverage, oracles or liquidation risk.",
+  },
+];
+
+const STEPS: { title: string; method: string; body: string }[] = [
+  {
+    title: "Create",
+    method: "leftur_vault · mint Create",
+    body: "A sponsor locks ADA or a native token with a start, an end and a recovery date, pays the 0.25% creation fee, and mints a 1-of-1 Position NFT to any address.",
+  },
+  {
+    title: "Claim",
+    method: "leftur_vault · spend Claim",
+    body: "Whoever holds the NFT claims what has vested so far. contracts-library linear vesting keeps the exact remainder locked, with the same datum.",
+  },
+  {
+    title: "List",
+    method: "leftur_market · lock",
+    body: "The holder locks the NFT at the market with an ask in ADA or any native asset, and an optional expiry. Cancel any time before it sells.",
+  },
+  {
+    title: "Buy",
+    method: "leftur_market · spend Buy",
+    body: "One transaction: the buyer pays the ask, the seller gets the ask minus 0.5%, the treasury gets the fee, and the NFT moves to the buyer.",
+  },
+  {
+    title: "Close",
+    method: "Claim + Burn",
+    body: "After the end date, the final claim empties the vault and must burn the NFT, so no empty position keeps trading.",
+  },
+];
+
+type Cell = { who: string; tone?: "ok" | "no" | "note" };
+const STATES: { action: string; cells: [Cell, Cell, Cell] }[] = [
+  { action: "Claim vested", cells: [{ who: "Holder", tone: "ok" }, { who: "No one: the NFT is at the market", tone: "no" }, { who: "—", tone: "no" }] },
+  { action: "List for sale", cells: [{ who: "Holder", tone: "ok" }, { who: "Already listed", tone: "no" }, { who: "—", tone: "no" }] },
+  { action: "Buy", cells: [{ who: "—", tone: "no" }, { who: "Anyone who pays the ask", tone: "ok" }, { who: "—", tone: "no" }] },
+  { action: "Cancel the listing", cells: [{ who: "—", tone: "no" }, { who: "Seller's key only", tone: "ok" }, { who: "—", tone: "no" }] },
+  { action: "Final claim and burn", cells: [{ who: "Holder, after the end date", tone: "ok" }, { who: "—", tone: "no" }, { who: "Done", tone: "note" }] },
+  {
+    action: "Recover the remainder",
+    cells: [
+      { who: "Sponsor, after recovery date", tone: "note" },
+      { who: "Sponsor, after recovery date", tone: "note" },
+      { who: "Nothing left", tone: "no" },
+    ],
+  },
+  { action: "Pause (Settings admin)", cells: [{ who: "Claims stay open", tone: "note" }, { who: "Buys blocked, cancel open", tone: "note" }, { who: "—", tone: "no" }] },
+];
+
+const REFUSALS: [string, string, string][] = [
+  ["Claim without holding the Position NFT", "an input must hold the NFT named in the datum", "vault_claim_without_position_nft_fails"],
+  ["Claim one lovelace more than has vested", "vested amount read at the validity range's lower bound", "vault_over_claim_by_one_lovelace_fails"],
+  ["Rewrite the schedule in the continuing output", "continuation must reproduce the exact datum and address", "vault_continuation_with_tampered_end_time_fails"],
+  ["Settle two listings with one payment", "each payment is tagged with its listing's output reference", "market_one_payment_cannot_settle_two_listings"],
+  ["Pay the trade fee short, or to another address", "fee read from the authenticated Settings UTxO", "market_buy_underpaying_fee_fails"],
+  ["Reference a fake Settings UTxO with a 0% fee", "Settings NFT policy is a validator parameter", "market_buy_with_counterfeit_zero_fee_settings_fails"],
+  ["Cancel someone else's listing", "Cancel needs the seller's payment key signature", "market_cancel_by_buyer_fails"],
+  ["Empty the vault and keep the NFT trading", "the final claim must burn the NFT", "vault_final_claim_without_burn_fails"],
+];
+
+const FEES = [
+  ["01", "Trade fee", "0.50%", "of the ask on every sale", "Enforced by leftur_market Buy. Paid in the ask asset, to the treasury address in Settings."],
+  ["02", "Creation fee", "0.25%", "of each locked asset", "Enforced by the Position NFT policy at mint. No fee, no NFT."],
+  ["03", "Fee cap", "10%", "hard limit in the validators", "A Settings admin, or a stolen admin key, cannot set a fee above it."],
+  ["04", "Pause", "Create · Buy", "are the only things it stops", "Claims, cancels and recovery stay open, so funds are never frozen."],
+];
+
+const FAQ: [string, ReactNode][] = [
+  [
+    "What exactly does a buyer get?",
+    "The Position NFT. Whoever holds it can claim from the vault: everything already vested but unclaimed at once, the rest as it unlocks. The schedule is in the vault's datum and cannot change.",
+  ],
+  [
+    "Where does the yield come from?",
+    "From the discount. A buyer pays less than the stream will pay out. The implied APY on every listing is the rate that discounts the remaining unlocks back to the price, so it is fixed the moment you buy.",
+  ],
+  [
+    "Can the sponsor take the stream back?",
+    "Only what is left unclaimed after the recovery date, which is set at creation (by default 90 days after the stream ends) and shown on every listing. Claim before it and nothing can be recovered.",
+  ],
+  [
+    "What stops a trade without the fee?",
+    "The market validator. It reads the fee rate from the contracts-library Settings UTxO, authenticated by an NFT fixed in the validator's parameters, and checks the treasury output. A transaction without it cannot be built.",
+  ],
+  [
+    "Is this audited?",
+    "No. This is testnet software on Preprod, built on the contracts-library beta. The threat model, and the test that covers each attack, are in SECURITY.md.",
+  ],
+  [
+    "Do I need a wallet extension?",
+    "No. Pick Burner wallet to generate a Preprod key in your browser, then fund it from the public faucet. Lace, Eternl, Nami and Vespr work too.",
+  ],
+];
+
+// ---------------------------------------------------------------------------
+// Page
+// ---------------------------------------------------------------------------
+
+function Section({ children, className = "", id }: { children: ReactNode; className?: string; id?: string }) {
   return (
-    <section id={id} className={tinted ? "border-y border-line bg-surface/50" : ""}>
-      <div className="mx-auto max-w-page px-5 py-24">
-        <div className="max-w-2xl">
-          <div className="text-sm font-medium text-mint">{eyebrow}</div>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h2>
-          {intro && <p className="mt-4 text-lg leading-relaxed text-muted">{intro}</p>}
-        </div>
-        <div className="mt-12">{children}</div>
-      </div>
+    <section id={id} className={`mx-auto max-w-page px-5 py-20 sm:py-28 ${className}`}>
+      {children}
     </section>
   );
 }
 
-function VestingCurve() {
-  const W = 420;
-  const H = 220;
-  const pad = 28;
-  const x0 = pad;
-  const x1 = W - pad;
-  const y0 = H - pad;
-  const y1 = pad;
-  const nowX = x0 + (x1 - x0) * 0.38;
-  const claimedX = x0 + (x1 - x0) * 0.22;
-  const yAt = (x: number) => y0 - ((x - x0) / (x1 - x0)) * (y0 - y1);
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Linear vesting curve">
-      <defs>
-        <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <line x1="0" y1="0" x2="0" y2="6" stroke="#2c3644" strokeWidth="2" />
-        </pattern>
-        <linearGradient id="mintfill" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#7cf5c4" stopOpacity=".45" />
-          <stop offset="1" stopColor="#7cf5c4" stopOpacity=".08" />
-        </linearGradient>
-      </defs>
-      <line x1={x0} y1={y0} x2={x1} y2={y0} stroke="#2c3644" />
-      <line x1={x0} y1={y0} x2={x0} y2={y1 - 6} stroke="#2c3644" />
-      <polygon points={`${x0},${y0} ${claimedX},${yAt(claimedX)} ${claimedX},${y0}`} fill="#5b6773" opacity=".5" />
-      <polygon
-        points={`${claimedX},${y0} ${claimedX},${yAt(claimedX)} ${nowX},${yAt(nowX)} ${nowX},${y0}`}
-        fill="url(#mintfill)"
-      />
-      <polygon points={`${nowX},${y0} ${nowX},${yAt(nowX)} ${x1},${y1} ${x1},${y0}`} fill="url(#hatch)" />
-      <line x1={x0} y1={y0} x2={x1} y2={y1} stroke="#7cf5c4" strokeWidth="2.5" />
-      <line x1={nowX} y1={y1 - 6} x2={nowX} y2={y0} stroke="#e6edf3" strokeDasharray="3 4" opacity=".6" />
-      <text x={nowX} y={y1 - 10} textAnchor="middle" fill="#e6edf3" fontSize="11" fontFamily="Inter">
-        sold here
-      </text>
-      <text x={x0} y={H - 8} fill="#5b6773" fontSize="10" fontFamily="JetBrains Mono">start</text>
-      <text x={x1} y={H - 8} textAnchor="end" fill="#5b6773" fontSize="10" fontFamily="JetBrains Mono">end</text>
-      <text x={(nowX + x1) / 2 + 20} y={y0 - 14} textAnchor="middle" fill="#8b98a5" fontSize="11" fontFamily="Inter">
-        still locked → buyer
-      </text>
-      <g fontSize="10" fontFamily="Inter">
-        <rect x={x0 + 8} y={y1} width="8" height="8" fill="#5b6773" opacity=".7" />
-        <text x={x0 + 20} y={y1 + 8} fill="#8b98a5">claimed</text>
-        <rect x={x0 + 70} y={y1} width="8" height="8" fill="#7cf5c4" opacity=".6" />
-        <text x={x0 + 82} y={y1 + 8} fill="#8b98a5">claimable now</text>
-      </g>
-    </svg>
-  );
-}
-
-const personas = [
-  {
-    who: "Catalyst proposer",
-    story:
-      "Funded for a 9-month build and paid in milestones. Wants to hire a second developer now, not after the grant has paid out.",
-  },
-  {
-    who: "DAO contributor",
-    story:
-      "Paid by a monthly stream from a treasury. Has a hardware bill due this week and three months of earned payroll still locked.",
-  },
-  {
-    who: "Token team",
-    story:
-      "Core allocation unlocks over 24 months. Wants to diversify part of it openly, at a price the market sets, without an off-chain side deal.",
-  },
-];
-
-const steps = [
-  {
-    n: "01",
-    title: "Lock a stream",
-    body: "A DAO, grant program or team locks ADA or any native asset into a linear vesting vault. A one-of-one Position NFT is minted in the same transaction.",
-  },
-  {
-    n: "02",
-    title: "Claim as it vests",
-    body: "Whoever holds the Position NFT can claim the vested amount at any time. There is no fixed beneficiary key, so the right to claim can move.",
-  },
-  {
-    n: "03",
-    title: "List at a discount",
-    body: "Need liquidity today? List the Position NFT with an ask price in ADA or a stablecoin. You can cancel and reclaim it at any time.",
-  },
-  {
-    n: "04",
-    title: "Buy fixed yield",
-    body: "A buyer pays the ask in one atomic transaction and receives the NFT, and with it the rest of the stream. The discount sets their return.",
-  },
-];
-
-const comparison: { row: string; leftur: string; otc: string; lend: string; wait: string }[] = [
-  { row: "Liquidity today", leftur: "Yes", otc: "Yes", lend: "Partial (LTV)", wait: "No" },
-  { row: "Trust required", leftur: "None, settled on-chain", otc: "Counterparty", lend: "Protocol + oracle", wait: "None" },
-  { row: "Liquidation risk", leftur: "None", otc: "None", lend: "Yes", wait: "None" },
-  { row: "Price discovery", leftur: "Open order book", otc: "Private", lend: "Oracle-driven", wait: "—" },
-  { row: "Works for locked funds", leftur: "Yes", otc: "Only via promises", lend: "Rarely", wait: "—" },
-  { row: "Cost", leftur: "0.5% fee + discount", otc: "Negotiated", lend: "Interest", wait: "Opportunity cost" },
-];
-
-const architecture = [
-  {
-    name: "leftur_vault",
-    kind: "Mint + spend handlers, one script",
-    body: "The mint handler is the Position NFT policy. The spend handler is the vault. They share a script hash, so the NFT's policy ID is the vault's address. Every Position NFT is provably backed by a vault that was created in the same transaction.",
-    lib: "contracts-library vesting/linear",
-  },
-  {
-    name: "leftur_market",
-    kind: "Spend handler",
-    body: "Holds listed Position NFTs. Buy pays the seller and the treasury in outputs tagged with the listing's own reference, so one payment can never settle two listings. Cancel requires the seller's signature.",
-    lib: "reads contracts-library Settings",
-  },
-  {
-    name: "Settings UTxO",
-    kind: "contracts-library settings_typed",
-    body: "Holds the treasury address, trade and creation fee rates, and a pause switch, behind the library's propose-then-apply governance. Leftur refuses any fee above a 10% hard cap.",
-    lib: "contracts-library settings",
-  },
-];
-
-const guarantees = [
-  ["Atomic settlement", "The NFT, the seller payment and the protocol fee move in one transaction, or not at all.", "market"],
-  ["No double satisfaction", "Each payment carries the listing's own output reference as its datum, so it counts for exactly one listing.", "market"],
-  ["Bounded time", "Claims need a finite validity range, and the vested amount is read from its lower bound. You cannot claim ahead of the schedule.", "vault"],
-  ["Immutable schedule", "Each partial claim must recreate the vault at the same address with the same datum, holding at least the unvested remainder.", "vault"],
-  ["No fee bypass", "Fees come only from the authentic Settings UTxO, found by its NFT. A counterfeit settings input is ignored.", "market + vault"],
-  ["Seller-only cancel", "Only the listing seller's payment key can withdraw it, checked against the transaction signatures.", "market"],
-  ["Pause never traps funds", "Pausing stops new streams and new purchases only. Claims, cancels and recovery always work.", "design"],
-  ["Fee hard cap", "Fee rates above 10% are rejected on-chain, even if the settings key is compromised.", "protocol"],
-];
-
-const useCases = [
-  ["Grant programs", "Pay Catalyst-style grants as streams. Recipients can raise working capital without breaking milestones."],
-  ["DAO payroll", "Contributors get a stream they can claim from or sell. The DAO's payment terms don't change."],
-  ["Token launches", "Team and investor vesting becomes transparent and tradable, with price discovery replacing private OTC."],
-  ["Fixed-income seekers", "Treasuries and funds buy discounted streams for a known return with no liquidation engine."],
-];
-
-const roadmap = [
-  {
-    phase: "Now",
-    title: "Preprod MVP",
-    items: ["Vault, Position NFT and market validators", "Settings-driven fees and pause switch", "Marketplace, portfolio and proof views"],
-  },
-  {
-    phase: "Next",
-    title: "Mainnet readiness",
-    items: ["Independent audit of the Leftur validators", "Stablecoin asks (DJED, USDM) in the UI", "Hosted indexer for instant listing discovery"],
-  },
-  {
-    phase: "Later",
-    title: "Deeper markets",
-    items: ["Split a position and sell part of a stream", "Bids: buyers post offers, holders accept", "CIP-68 metadata and wallet display for positions"],
-  },
-];
-
-const faqs: [string, ReactNode][] = [
-  [
-    "What exactly does a buyer get?",
-    "The Position NFT. Whoever holds it can claim everything that has vested and not yet been claimed, now and as the rest unlocks. The vault never moves; only the right to claim it does.",
-  ],
-  [
-    "Can the stream's creator take the money back?",
-    "Only after the stream's recovery time, which the contracts require to be strictly after the end date (Leftur defaults to 90 days after). Until then, only the NFT holder can touch the funds. The marketplace shows the recovery date for every stream; claim before it.",
-  ],
-  [
-    "What happens to my claimable balance when I list?",
-    "Listing moves the NFT into the market script, so you can't claim while it's listed. Claim first, then list. A buyer receives whatever is claimable at the moment they buy, and the APY shown accounts for it.",
-  ],
-  [
-    "Who controls the fees and the pause switch?",
-    "A contracts-library Settings UTxO governed by a key, using the library's propose-then-apply process. Even so, the validators reject fees above 10%, and pausing can never block a claim, cancel or recovery.",
-  ],
-  [
-    "Is it audited?",
-    "No. Leftur runs on Cardano Preprod, a testnet. The validators have unit and property tests for every security property listed above, and they build on IOG's contracts-library, which is itself pre-release. An audit comes before any mainnet deployment.",
-  ],
-  [
-    "Which assets work?",
-    "Streams can lock ADA or any Cardano native asset. Listings can ask for ADA or any native asset, such as a stablecoin. The APY is computed when the stream and the ask are in the same unit.",
-  ],
-];
-
 export function Landing() {
+  const now = useNow(1000);
+  const { deployment } = useWallet();
+  const hero = demoStreams[0]!;
+
   return (
-    <div>
-      {/* HERO */}
+    <>
+      {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="grid-bg pointer-events-none absolute inset-0" />
-        <div className="relative mx-auto grid max-w-page items-center gap-12 px-5 pb-16 pt-16 md:grid-cols-[1.1fr_1fr] md:pt-24">
-          <div>
-            <Badge tone="mint">Built for Cardano Preprod</Badge>
-            <h1 className="mt-5 text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl md:text-6xl">
-              Sell the future.
-              <br />
-              <span className="text-mint">Buy the yield.</span>
-            </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
-              Leftur turns locked vesting streams on Cardano into tradable positions. Holders get liquidity today. Buyers
-              lock in a fixed return as the stream unlocks, with no oracle and no liquidation risk.
+        <div className="relative mx-auto grid max-w-page items-center gap-14 px-5 pb-16 pt-14 md:pt-20 lg:grid-cols-[1.05fr_1fr]">
+          <div className="animate-rise">
+            <Eyebrow>Built on Cardano · contracts-library</Eyebrow>
+            <Display as="h1" className="mt-7 text-[clamp(46px,7vw,96px)] leading-[0.95]" accent="left to vest.">
+              Sell what's
+            </Display>
+            <p className="mt-8 max-w-xl text-[17px] leading-relaxed text-dim">
+              Leftur turns a locked vesting stream into a Position NFT. The holder claims as it unlocks, or sells it today
+              at a discount. The buyer locks in a fixed yield. One transaction, enforced by the validators.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link to="/market">
-                <Button className="px-5 py-3 text-base">Browse streams</Button>
-              </Link>
-              <a href="#how">
-                <Button variant="outline" className="px-5 py-3 text-base">
-                  How it works
-                </Button>
-              </a>
+            <div className="mt-9 flex flex-wrap items-center gap-3">
+              <Button to="/exchange" size="lg">
+                Open the exchange
+              </Button>
+              <Button to="/create" size="lg" variant="secondary">
+                Create a stream
+              </Button>
+              <Button to="/verify" size="lg" variant="ghost">
+                See the proof →
+              </Button>
             </div>
-            <dl className="mt-12 grid max-w-lg grid-cols-3 gap-6 border-t border-line pt-6">
-              {[
-                ["1 tx", "atomic swap"],
-                ["0.5%", "trade fee"],
-                ["0", "liquidations"],
-              ].map(([v, l]) => (
-                <div key={l}>
-                  <dt className="num text-2xl font-semibold">{v}</dt>
-                  <dd className="mt-1 text-sm text-faint">{l}</dd>
-                </div>
-              ))}
-            </dl>
+            <div className="mt-12 border-t border-white/[0.06] pt-5">
+              <div className="label">Runs on</div>
+              <StackLogos className="mt-4" />
+            </div>
           </div>
 
-          <Card className="p-6 shadow-[0_0_80px_-20px_rgba(124,245,196,0.25)]">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-xs uppercase tracking-wider text-faint">Example listing</div>
-                <div className="mt-1 font-medium">Catalyst grant · 10,000 ADA</div>
-              </div>
-              <Badge tone="amber">{fmtPct(exampleQuote.discountPct)} off</Badge>
-            </div>
-            <div className="mt-4">
-              <VestingCurve />
-            </div>
-            <div className="mt-4 grid grid-cols-3 gap-4 rounded-xl bg-raised p-4">
-              <div>
-                <div className="text-xs text-faint">Remaining</div>
-                <div className="num mt-1 font-semibold">10,000 ADA</div>
-              </div>
-              <div>
-                <div className="text-xs text-faint">Ask</div>
-                <div className="num mt-1 font-semibold">9,400 ADA</div>
-              </div>
-              <div>
-                <div className="text-xs text-faint">Implied APY</div>
-                <div className="num mt-1 font-semibold text-mint">{fmtPct(exampleQuote.apy)}</div>
-              </div>
-            </div>
-            <p className="mt-3 text-xs leading-relaxed text-faint">
-              12 months of linear unlocks bought for 94% of face value.
+          <div className="relative mx-auto w-full max-w-[520px] animate-rise [animation-delay:150ms]">
+            <div className="absolute -inset-10 rounded-full bg-cobalt/20 blur-3xl" />
+            <Certificate view={hero} now={now} tilt policyId={deployment?.vaultHash} />
+            <p className="relative mt-6 text-sm leading-relaxed text-mute">
+              A Position NFT is the stream. Whoever holds it claims; whoever buys it earns the discount.{" "}
+              <span className="text-faint">Sample position, ticking live.</span>
             </p>
-          </Card>
-        </div>
-
-        <div className="relative border-t border-line">
-          <div className="mx-auto flex max-w-page flex-wrap items-center justify-center gap-x-10 gap-y-3 px-5 py-6 text-sm text-faint">
-            <span>Built with</span>
-            {["Aiken", "MeshJS", "IOG contracts-library", "Yaci DevKit", "cardano-init"].map((t) => (
-              <span key={t} className="font-medium text-muted">
-                {t}
-              </span>
-            ))}
           </div>
         </div>
       </section>
 
-      {/* PROBLEM */}
-      <Section
-        tinted
-        eyebrow="The problem"
-        title="Earned value, frozen until unlock day."
-        intro="Grants, payroll streams and token allocations all pay out over months. The people who earned them often need working capital now. Today their options are waiting, or trusting a stranger in an off-chain OTC deal."
-      >
-        <div className="grid gap-4 md:grid-cols-3">
-          {personas.map((p) => (
-            <Card key={p.who} className="p-6">
-              <div className="text-sm font-medium text-amber">{p.who}</div>
-              <p className="mt-3 leading-relaxed text-muted">“{p.story}”</p>
-            </Card>
-          ))}
-        </div>
-        <p className="mt-8 max-w-3xl text-muted">
-          On the other side, holders of ADA and stablecoins want predictable yield without liquidation engines or
-          oracle risk. A vesting stream is exactly that: a known amount on a known schedule. It just has no market yet.
-        </p>
-      </Section>
-
-      {/* SOLUTION / ANATOMY */}
-      <Section
-        eyebrow="The idea"
-        title="Make the right to claim a token."
-        intro="Most vesting contracts name one wallet as the beneficiary forever. Leftur's vault names a Position NFT instead. Whoever holds the NFT holds the stream, and NFTs can be traded."
-      >
-        <AnatomyDiagram />
-        <div className="mt-10 grid gap-6 md:grid-cols-3">
-          {[
-            ["The vault never moves", "Funds stay in the same script. The schedule in its datum cannot be changed, even when part of it is claimed."],
-            ["The NFT is the key", "Claiming requires the Position NFT in the transaction. Sell the NFT and you've sold the stream."],
-            ["The listing is the offer", "The market script holds the NFT until someone pays the ask, or until the seller cancels."],
-          ].map(([t, b]) => (
-            <div key={t}>
-              <h3 className="font-semibold">{t}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{b}</p>
+      {/* Proof strip */}
+      <div className="mx-auto max-w-page px-5">
+        <Glass className="grid grid-cols-2 divide-white/[0.06] md:grid-cols-4 md:divide-x">
+          {PROOF.map(([n, k, sub]) => (
+            <div key={k} className="p-6">
+              <div className="num text-[34px] leading-none text-paper">{n}</div>
+              <div className="mt-3 text-sm text-paper">{k}</div>
+              <div className="mt-1 text-xs text-mute">{sub}</div>
             </div>
           ))}
+        </Glass>
+      </div>
+
+      {/* 01 Problem */}
+      <Section>
+        <div className="grid gap-12 lg:grid-cols-[1fr_1fr]">
+          <SectionHead index="01" label="The problem" title="A vesting stream cannot be sold." accent="Until now.">
+            Grants, contributor pay and team tokens sit in vesting contracts, illiquid until they unlock. The only way to
+            get cash early is an off-chain deal that depends on trusting a stranger.
+          </SectionHead>
+          <div className="grid gap-3">
+            {PEOPLE.map((p, i) => (
+              <Glass key={p.who} className="flex gap-5 p-5">
+                <span className="num pt-0.5 text-sm text-azure">0{i + 1}</span>
+                <div>
+                  <div className="font-semibold text-paper">{p.who}</div>
+                  <p className="mt-1 text-sm leading-relaxed text-dim">{p.line}</p>
+                </div>
+              </Glass>
+            ))}
+          </div>
         </div>
       </Section>
 
-      {/* HOW IT WORKS */}
-      <Section id="how" tinted eyebrow="How it works" title="Four actions, all on-chain.">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {steps.map((s) => (
-            <Card key={s.n} className="p-6">
-              <div className="font-mono text-sm text-mint">{s.n}</div>
-              <h3 className="mt-4 text-lg font-semibold">{s.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{s.body}</p>
-            </Card>
-          ))}
-        </div>
-        <Card className="mt-6 p-8">
-          <div className="mb-8 text-sm font-medium text-muted">Life of one stream</div>
-          <LifecycleTimeline />
-        </Card>
-      </Section>
-
-      {/* CALCULATOR */}
-      <Section
-        eyebrow="Yield calculator"
-        title="See what a discount is worth."
-        intro="A buyer's return depends on only two things: the discount and how long the stream takes to unlock. Move the sliders."
-      >
-        <YieldCalculator />
-      </Section>
-
-      {/* TWO SIDES */}
-      <Section tinted eyebrow="Two sides, one trade" title="Liquidity for one, fixed yield for the other.">
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card className="p-8">
-            <Badge tone="amber">For holders</Badge>
-            <h3 className="mt-4 text-2xl font-semibold">Liquidity without defaulting.</h3>
-            <ul className="mt-5 space-y-3 text-muted">
-              <li>• Sell the whole remaining stream in one listing, at a price you set.</li>
-              <li>• Ask in ADA or any native asset, such as a stablecoin.</li>
-              <li>• Add an optional expiry so a stale price can't be filled later.</li>
-              <li>• Cancel any time and the NFT comes straight back to you.</li>
-              <li>• The grantor's terms are untouched. You trade your right to claim, not the grant.</li>
-            </ul>
-          </Card>
-          <Card className="p-8">
-            <Badge tone="mint">For yield seekers</Badge>
-            <h3 className="mt-4 text-2xl font-semibold">Fixed rate, enforced by the chain.</h3>
-            <ul className="mt-5 space-y-3 text-muted">
-              <li>• Your return is set at purchase, and the APY is shown before you sign.</li>
-              <li>• Funds sit in a vault only the NFT holder can claim from.</li>
-              <li>• There is nothing to liquidate and no price feed to manipulate.</li>
-              <li>• Claim as often as you like, or resell the position to someone else.</li>
-              <li>• Each stream's schedule, remaining balance and recovery date are on-chain to check.</li>
-            </ul>
-          </Card>
+      {/* 02 Lifecycle */}
+      <Section id="lifecycle" className="!pt-0">
+        <SectionHead index="02" label="How it works" title="From the lock to the last unlock." accent="Five verbs.">
+          Each step is one transaction, and each is checked by a validator, not by this website.
+        </SectionHead>
+        <div className="mt-12 grid gap-6 lg:grid-cols-[1fr_1.05fr]">
+          <ol className="grid gap-3">
+            {STEPS.map((s, i) => (
+              <li key={s.title}>
+                <Glass className="grid grid-cols-[44px_1fr] gap-4 p-5">
+                  <span className="num grid h-10 w-10 place-items-center rounded-full border border-cobalt/40 bg-cobalt/10 text-sm text-azure">
+                    {i + 1}
+                  </span>
+                  <div>
+                    <div className="flex flex-wrap items-baseline gap-3">
+                      <h3 className="text-lg font-semibold text-paper">{s.title}</h3>
+                      <span className="font-mono text-[11px] text-mute">{s.method}</span>
+                    </div>
+                    <p className="mt-1.5 text-sm leading-relaxed text-dim">{s.body}</p>
+                  </div>
+                </Glass>
+              </li>
+            ))}
+          </ol>
+          <Glass lit className="h-fit overflow-hidden lg:sticky lg:top-24">
+            <GlassHead
+              title="One stream, start to finish"
+              meta="9 events · 3 refused"
+              right={<Pill tone="cobalt">transcript</Pill>}
+            />
+            <Transcript />
+            <p className="border-t border-white/[0.06] px-5 py-3.5 text-xs leading-relaxed text-mute">
+              The happy path is the end-to-end test that runs on a Yaci DevKit devnet in <code className="text-dim">just test</code>.
+              Each refusal names the Aiken test that proves the validator rejects it.
+            </p>
+          </Glass>
         </div>
       </Section>
 
-      {/* COMPARISON */}
-      <Section eyebrow="Compared" title="Why not just borrow, or do an OTC deal?">
-        <div className="overflow-x-auto rounded-2xl border border-line">
+      {/* 03 States */}
+      <Section className="!pt-0">
+        <SectionHead index="03" label="Rules" title="Three states decide" accent="who can do what.">
+          A Position NFT is always in exactly one place: in a wallet, at the market, or burned.
+        </SectionHead>
+        <Glass className="mt-12 overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="bg-surface text-xs uppercase tracking-wider text-faint">
-              <tr>
-                <th className="px-5 py-4 font-medium" />
-                <th className="px-5 py-4 font-medium text-mint">Leftur</th>
-                <th className="px-5 py-4 font-medium">OTC deal</th>
-                <th className="px-5 py-4 font-medium">Borrow against tokens</th>
-                <th className="px-5 py-4 font-medium">Wait</th>
+            <thead>
+              <tr className="border-b border-white/[0.06]">
+                <th className="label px-5 py-4 font-normal">Action</th>
+                {(
+                  [
+                    ["Streaming", "NFT in a wallet", "streaming"],
+                    ["Listed", "NFT at the market", "listed"],
+                    ["Closed", "NFT burned", "closed"],
+                  ] as const
+                ).map(([t, sub, tone]) => (
+                  <th key={t} className="px-5 py-4 font-normal">
+                    <Pill tone={tone} dot={tone !== "closed"}>
+                      {t}
+                    </Pill>
+                    <div className="mt-1.5 text-xs text-mute">{sub}</div>
+                  </th>
+                ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
-              {comparison.map((r) => (
-                <tr key={r.row}>
-                  <td className="px-5 py-4 font-medium">{r.row}</td>
-                  <td className="px-5 py-4 text-fg">{r.leftur}</td>
-                  <td className="px-5 py-4 text-muted">{r.otc}</td>
-                  <td className="px-5 py-4 text-muted">{r.lend}</td>
-                  <td className="px-5 py-4 text-muted">{r.wait}</td>
+            <tbody className="divide-y divide-white/[0.05]">
+              {STATES.map((r) => (
+                <tr key={r.action}>
+                  <td className="px-5 py-3.5 text-paper">{r.action}</td>
+                  {r.cells.map((c, i) => (
+                    <td
+                      key={i}
+                      className={`px-5 py-3.5 ${c.tone === "ok" ? "text-stream" : c.tone === "note" ? "text-listed" : "text-faint"}`}
+                    >
+                      {c.who}
+                    </td>
+                  ))}
                 </tr>
               ))}
             </tbody>
           </table>
+        </Glass>
+      </Section>
+
+      {/* 04 Yield */}
+      <Section className="!pt-0">
+        <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
+          <SectionHead index="04" label="Pricing" title="The discount is the yield." accent="Fixed on day one.">
+            Every listing on the exchange shows its discount to face value and the APY it implies, computed from the same
+            linear unlock curve the vault enforces.
+          </SectionHead>
+          <YieldCalculator />
         </div>
       </Section>
 
-      {/* ARCHITECTURE */}
-      <Section
-        tinted
-        eyebrow="Under the hood"
-        title="Two Aiken validators on top of IOG's contracts-library."
-        intro="Leftur reuses the parts that should be shared: the linear vesting math and the Settings governance pattern from the contracts-library, called unmodified. Its own code adds the Position NFT, the transferable claim right and the market."
-      >
-        <div className="grid gap-4 lg:grid-cols-3">
-          {architecture.map((a) => (
-            <Card key={a.name} className="flex flex-col p-6">
-              <div className="font-mono text-sm text-mint">{a.name}</div>
-              <div className="mt-1 text-xs text-faint">{a.kind}</div>
-              <p className="mt-4 flex-1 text-sm leading-relaxed text-muted">{a.body}</p>
-              <div className="mt-5">
-                <Badge>{a.lib}</Badge>
+      {/* 05 Refusals */}
+      <Section id="refusals" className="!pt-0">
+        <SectionHead index="05" label="Security" title="The validator refuses." accent="Not the app.">
+          A refused trade is not an error message from our server. It is a transaction that cannot be built, because the
+          ledger would reject it. Each line below is an Aiken test that tries the attack and must fail.
+        </SectionHead>
+        <Glass className="mt-12 overflow-hidden">
+          <div className="hidden grid-cols-[1.1fr_1fr_1fr] gap-6 border-b border-white/[0.06] px-5 py-3.5 md:grid">
+            <span className="label">Attempt</span>
+            <span className="label">Rule that stops it</span>
+            <span className="label">Test</span>
+          </div>
+          <ul className="divide-y divide-white/[0.05]">
+            {REFUSALS.map(([attempt, rule, test]) => (
+              <li key={test} className="grid gap-2 px-5 py-4 md:grid-cols-[1.1fr_1fr_1fr] md:gap-6">
+                <span className="flex gap-3 text-paper">
+                  <span className="font-mono text-refused">✕</span>
+                  {attempt}
+                </span>
+                <span className="text-sm text-dim">{rule}</span>
+                <span className="truncate font-mono text-[11.5px] text-refused/80" title={test}>
+                  {test}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] px-5 py-4">
+            <span className="text-sm text-mute">66 tests in on-chain/validators, all passing in CI.</span>
+            <Button to="/verify" size="sm" variant="secondary">
+              Every claim and its test →
+            </Button>
+          </div>
+        </Glass>
+      </Section>
+
+      {/* 06 Fees */}
+      <Section id="fees" className="!pt-0">
+        <SectionHead index="06" label="Business model" title="How Leftur" accent="makes money.">
+          Two fees, both enforced on-chain and paid to the treasury address stored in the contracts-library Settings
+          datum. Neither can be skipped by building the transaction by hand.
+        </SectionHead>
+        <div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {FEES.map(([n, k, v, sub, body]) => (
+            <Glass key={k} className="flex flex-col p-6">
+              <div className="label">
+                <span className="text-azure">{n}</span> / {k}
               </div>
-            </Card>
+              <div className="num mt-6 text-[38px] leading-none text-paper">{v}</div>
+              <div className="mt-2 text-sm text-dim">{sub}</div>
+              <p className="mt-6 border-t border-white/[0.06] pt-4 text-[13px] leading-relaxed text-mute">{body}</p>
+            </Glass>
           ))}
         </div>
-        <Card className="mt-6 p-8">
-          <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="font-semibold">Anatomy of a Buy</h3>
-            <span className="text-xs text-faint">9,400 ADA ask · 0.5% fee</span>
-          </div>
-          <BuyTxDiagram />
-        </Card>
+        <Glass className="mt-3 grid gap-6 p-6 md:grid-cols-[1fr_auto] md:items-center">
+          <p className="text-sm leading-relaxed text-dim">
+            <span className="text-paper">Illustration, not a forecast:</span> 10M ADA of new streams a year earns 25,000 ADA
+            in creation fees. If a quarter of them trade once, that adds 12,500 ADA in trade fees.
+          </p>
+          <div className="num text-2xl text-azure">37,500 ADA / yr</div>
+        </Glass>
       </Section>
 
-      {/* SECURITY */}
-      <Section
-        eyebrow="Security model"
-        title="Every guarantee has a test behind it."
-        intro="Each property below is checked by Aiken unit tests, and the arithmetic ones also by property-based tests that run hundreds of random cases on every build."
-      >
-        <div className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
-          {guarantees.map(([t, b, where]) => (
-            <div key={t} className="flex flex-col bg-ink p-6">
-              <h3 className="font-semibold">{t}</h3>
-              <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">{b}</p>
-              <div className="mt-4 font-mono text-[11px] uppercase tracking-wider text-faint">{where}</div>
-            </div>
-          ))}
-        </div>
-        <div className="mt-6 grid gap-4 sm:grid-cols-3">
-          {[
-            ["66", "on-chain tests"],
-            ["8", "property-based tests"],
-            ["0", "compiler warnings"],
-          ].map(([v, l]) => (
-            <Card key={l} className="px-6 py-5">
-              <div className="num text-3xl font-semibold">{v}</div>
-              <div className="mt-1 text-sm text-faint">{l}</div>
-            </Card>
-          ))}
-        </div>
-      </Section>
-
-      {/* BUSINESS MODEL */}
-      <Section
-        tinted
-        eyebrow="Business model"
-        title="Small fees, collected by the contracts themselves."
-        intro="Both fees are read from the protocol's on-chain Settings and paid straight to the treasury inside the user's own transaction. There is no off-chain billing and no way around them."
-      >
-        <div className="grid gap-4 md:grid-cols-3">
-          <Card className="p-6">
-            <div className="num text-4xl font-semibold text-mint">0.50%</div>
-            <div className="mt-2 font-medium">Secondary trade fee</div>
-            <p className="mt-1 text-sm text-muted">Charged on every stream sale, from the buyer's payment.</p>
-          </Card>
-          <Card className="p-6">
-            <div className="num text-4xl font-semibold text-mint">0.25%</div>
-            <div className="mt-2 font-medium">Stream creation fee</div>
-            <p className="mt-1 text-sm text-muted">Charged when a DAO, grant program or team opens a new stream.</p>
-          </Card>
-          <Card className="p-6">
-            <div className="num text-4xl font-semibold">≤ 10%</div>
-            <div className="mt-2 font-medium">Hard cap in code</div>
-            <p className="mt-1 text-sm text-muted">Rates are adjustable through Settings governance, but never above 10%.</p>
-          </Card>
-        </div>
-        <Card className="mt-6 overflow-hidden">
-          <div className="border-b border-line px-6 py-4 text-sm font-medium">
-            Illustrative protocol revenue <span className="text-faint">(not a forecast)</span>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-sm">
-              <thead className="text-xs uppercase tracking-wider text-faint">
-                <tr>
-                  <th className="px-6 py-3 text-left font-medium">Monthly volume</th>
-                  <th className="px-6 py-3 text-right font-medium">New streams</th>
-                  <th className="px-6 py-3 text-right font-medium">Secondary trades</th>
-                  <th className="px-6 py-3 text-right font-medium">Monthly revenue</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {[
-                  [1_000_000, 500_000],
-                  [10_000_000, 5_000_000],
-                  [50_000_000, 25_000_000],
-                ].map(([created, traded]) => (
-                  <tr key={created}>
-                    <td className="px-6 py-3 text-muted">Scenario</td>
-                    <td className="num px-6 py-3 text-right">{created.toLocaleString()} ADA</td>
-                    <td className="num px-6 py-3 text-right">{traded.toLocaleString()} ADA</td>
-                    <td className="num px-6 py-3 text-right font-medium text-mint">
-                      {(created * 0.0025 + traded * 0.005).toLocaleString()} ADA
-                    </td>
-                  </tr>
+      {/* 07 Built on */}
+      <Section className="!pt-0">
+        <SectionHead index="07" label="Built on" title="The library does the maths." accent="We add the market.">
+          Leftur calls IOG's contracts-library unmodified for every unlock calculation, and keeps its own code to the
+          Position NFT and the market.
+        </SectionHead>
+        <div className="mt-12 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+          {(
+            [
+              [["contracts"], "contracts-library · vesting/linear", "Unlock maths, exact remainders, no merging of streams, datum immutability. Called unmodified on every claim."],
+              [["contracts"], "contracts-library · settings", "Fee rates, treasury and pause flag in one authenticated UTxO, changed through propose and apply."],
+              [["aiken", "cardano"], "Aiken on Cardano", "Two validators: the vault (Position NFT policy and vesting spend in one script) and the market."],
+              [["mesh", "yaci"], "MeshJS · Yaci DevKit", "The SDK, CLI and this app share one transaction builder, tested end to end on a local devnet."],
+            ] as [string[], string, string][]
+          ).map(([logos, k, v]) => (
+            <Glass key={k} className="p-6">
+              <div className="flex items-center gap-2.5">
+                {logos.map((l) => (
+                  <span key={l} className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.04]">
+                    <LogoMark item={STACK[l]!} size={22} />
+                  </span>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      </Section>
-
-      {/* USE CASES */}
-      <Section eyebrow="Who it's for" title="Anywhere value is paid over time.">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {useCases.map(([t, b]) => (
-            <Card key={t} className="p-6">
-              <h3 className="font-semibold">{t}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{b}</p>
-            </Card>
+              </div>
+              <div className="mt-5 font-mono text-[12px] text-azure">{k}</div>
+              <p className="mt-3 text-sm leading-relaxed text-dim">{v}</p>
+            </Glass>
           ))}
         </div>
       </Section>
 
-      {/* ROADMAP */}
-      <Section tinted eyebrow="Roadmap" title="From testnet MVP to a full market.">
-        <div className="grid gap-4 md:grid-cols-3">
-          {roadmap.map((r, i) => (
-            <Card key={r.phase} className={`p-6 ${i === 0 ? "border-mint/40" : ""}`}>
-              <Badge tone={i === 0 ? "mint" : "neutral"}>{r.phase}</Badge>
-              <h3 className="mt-4 text-lg font-semibold">{r.title}</h3>
-              <ul className="mt-4 space-y-2 text-sm text-muted">
-                {r.items.map((it) => (
-                  <li key={it} className="flex gap-2">
-                    <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-faint" />
-                    {it}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          ))}
+      {/* 08 Today */}
+      <Section className="!pt-0">
+        <SectionHead index="08" label="Status" title="What runs today," accent="and what does not yet." />
+        <div className="mt-12 grid gap-3 md:grid-cols-2">
+          <Glass className="p-6">
+            <Pill tone="live" dot>
+              Runs today
+            </Pill>
+            <ul className="mt-5 space-y-3 text-sm text-dim">
+              {[
+                "Create, claim, list, cancel, buy and final claim with burn, from this app or the CLI",
+                "ADA streams in the app; any native asset in the validators and SDK",
+                "Asks in ADA or any native asset, with an optional expiry",
+                "Fees and pause read from a contracts-library Settings UTxO",
+                "Full lifecycle on a Yaci DevKit devnet in every test run",
+              ].map((t) => (
+                <li key={t} className="flex gap-3">
+                  <span className="text-stream">✓</span>
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </Glass>
+          <Glass className="p-6">
+            <Pill tone="listed">Not yet</Pill>
+            <ul className="mt-5 space-y-3 text-sm text-dim">
+              {[
+                "An audit. This is testnet software on a beta library",
+                "Multi-asset bundles in the app (the validators already accept them)",
+                "Partial sales: a position is sold whole",
+                "Offers and auctions: today a seller sets a fixed ask",
+                "Mainnet",
+              ].map((t) => (
+                <li key={t} className="flex gap-3">
+                  <span className="text-listed">○</span>
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </Glass>
         </div>
       </Section>
 
       {/* FAQ */}
-      <Section eyebrow="FAQ" title="Questions worth asking.">
-        <div className="divide-y divide-line rounded-2xl border border-line">
-          {faqs.map(([q, a]) => (
-            <details key={q} className="group px-6 py-5">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
-                {q}
-                <span className="text-faint transition group-open:rotate-45">+</span>
-              </summary>
-              <p className="mt-3 max-w-3xl leading-relaxed text-muted">{a}</p>
-            </details>
-          ))}
+      <Section id="faq" className="!pt-0">
+        <div className="grid gap-12 lg:grid-cols-[0.7fr_1.3fr]">
+          <SectionHead label="Questions" title="Asked" accent="often." />
+          <Glass className="divide-y divide-white/[0.06]">
+            {FAQ.map(([q, a]) => (
+              <Faq key={q} q={q} a={a} />
+            ))}
+          </Glass>
         </div>
       </Section>
 
-      {/* CTA */}
-      <section className="mx-auto max-w-page px-5 pb-24">
-        <Card className="relative overflow-hidden px-8 py-14 text-center">
-          <div className="grid-bg pointer-events-none absolute inset-0 opacity-60" />
-          <div className="relative">
-            <h2 className="text-3xl font-semibold tracking-tight">Try it on Preprod in two minutes.</h2>
-            <p className="mx-auto mt-3 max-w-xl text-muted">
-              Connect Lace, Eternl or Vespr, or spin up a burner wallet in your browser. Test ADA is free.
-            </p>
-            <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Link to="/market">
-                <Button className="px-5 py-3 text-base">Open the marketplace</Button>
-              </Link>
-              <Link to="/create">
-                <Button variant="outline" className="px-5 py-3 text-base">
-                  Create a stream
-                </Button>
-              </Link>
-              <Link to="/verify">
-                <Button variant="ghost" className="px-5 py-3 text-base">
-                  See on-chain proof →
-                </Button>
-              </Link>
-            </div>
+      {/* Closing */}
+      <Section className="!pt-0">
+        <Glass lit className="relative overflow-hidden px-6 py-16 text-center sm:px-12 sm:py-20">
+          <div className="pointer-events-none absolute inset-x-0 -top-24 mx-auto h-48 w-2/3 rounded-full bg-cobalt/25 blur-3xl" />
+          <Display className="relative text-[clamp(34px,5vw,64px)] leading-[1.02]" accent="liquid today.">
+            Your stream,
+          </Display>
+          <p className="relative mx-auto mt-5 max-w-lg text-dim">
+            Two minutes on Preprod with a burner wallet. Test ADA from the faucet, no extension, no real funds.
+          </p>
+          <div className="relative mt-9 flex flex-wrap justify-center gap-3">
+            <Button to="/exchange" size="lg">
+              Open the exchange
+            </Button>
+            <Button to="/create" size="lg" variant="secondary">
+              Create a stream
+            </Button>
           </div>
-        </Card>
-      </section>
+        </Glass>
+      </Section>
+    </>
+  );
+}
+
+function Faq({ q, a }: { q: string; a: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between gap-6 px-6 py-5 text-left"
+        aria-expanded={open}
+      >
+        <span className="text-[15.5px] text-paper">{q}</span>
+        <span className={`font-mono text-xl text-azure transition-transform ${open ? "rotate-45" : ""}`}>+</span>
+      </button>
+      {open && <p className="-mt-1 animate-rise px-6 pb-6 text-sm leading-relaxed text-dim">{a}</p>}
     </div>
   );
 }
