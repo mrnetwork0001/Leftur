@@ -165,26 +165,37 @@ Source: [`deployments/mainnet.json`](deployments/mainnet.json).
 
 | Item | Value |
 |------|-------|
-| Position NFT policy ID (= vault script hash) | `2e316c4e2282c90b6c6d28cb891fed148c5d9e1ec9ccdb88afabaf8f` |
-| Vault script address (`leftur_vault`) | [`addr1wyhrzmzwy2pvjzmvd55vhzgla52gchv7rmyuekug4746lrc4ed3h2`](https://cardanoscan.io/address/addr1wyhrzmzwy2pvjzmvd55vhzgla52gchv7rmyuekug4746lrc4ed3h2) |
-| Market script hash (`leftur_market`) | `ec01df8099c4b86f29b72617e880da989ed918c70a7ac9ef4b625f79` |
-| Market script address | [`addr1w8kqrhuqn8ztsmefkunp06yqm2vfakgccu984j00fd3977g2zwr6s`](https://cardanoscan.io/address/addr1w8kqrhuqn8ztsmefkunp06yqm2vfakgccu984j00fd3977g2zwr6s) |
+| Position NFT policy ID (= vault script hash) | `5c11cd5ab52afdba5ac664cae462a4e87d17e42be81fe4aa012df6b6` |
+| Vault script address (`leftur_vault`) | [`addr1w9wprn26k540mwj6cejv4erz5n5869ly905ple92qyklddsq6udwz`](https://cardanoscan.io/address/addr1w9wprn26k540mwj6cejv4erz5n5869ly905ple92qyklddsq6udwz) |
+| Market script hash (`leftur_market`) | `3c1d60b9a1598465b280c71ea8c400591483da0b23e49fe75e527311` |
+| Market script address | [`addr1wy7p6c9e59vcgedjsrr3a2xyqpv3fq76pv37f8l8tef8xygwz5m6a`](https://cardanoscan.io/address/addr1wy7p6c9e59vcgedjsrr3a2xyqpv3fq76pv37f8l8tef8xygwz5m6a) |
+| Offer script hash (`leftur_offer`) | `6b6c3af73e9c4afe0bda031812f8e6af30c8edd4a22ec3a8aa2a4734` |
+| Offer script address | [`addr1w94kcwhh86wy4lstmgp3syhcu6hnpj8d6j3zasag4g4ywdq5u648w`](https://cardanoscan.io/address/addr1w94kcwhh86wy4lstmgp3syhcu6hnpj8d6j3zasag4g4ywdq5u648w) |
 | Settings NFT policy ID (contracts-library) | `c3eb4f8ec8834f692caa6f8aeab7f87862b97eda67610ab4a3414db0` |
 | Settings address | [`addr1w8p7knuwezp576fv4fhc464hlpux9wt7mfnkzz455dq5mvqxtgz3c`](https://cardanoscan.io/address/addr1w8p7knuwezp576fv4fhc464hlpux9wt7mfnkzz455dq5mvqxtgz3c) |
 
 | Lifecycle step | Mainnet transaction |
 |----------------|---------------------|
 | Settings deployed | [`509ec3c64b…501cca`](https://cardanoscan.io/transaction/509ec3c64b46c37a4f7c0cb50878713f829878f3e1827c9321e11050ab501cca) |
-| Helper wallets funded | [`fcc4667481…cc4a82`](https://cardanoscan.io/transaction/fcc46674812aa88269c731e71120c872b042469e38cd88d8e1b5ce14bacc4a82) |
-| Stream created, Position NFT minted | [`ff4e52a918…b35540`](https://cardanoscan.io/transaction/ff4e52a91861e0bd4389ca1efe055e54090d6781c99ecfc665e86fca9eb35540) |
-| Partial claim | [`82171fcffb…e627a5`](https://cardanoscan.io/transaction/82171fcffb3443e3da775f12d0be8e2ed1d85f3dc4ef0af22c0418b0b0e627a5) |
-| Listed | [`b4e127db07…e910d8`](https://cardanoscan.io/transaction/b4e127db0788f860708e64deab92234251b771119f7c2def5c34628ecfe910d8) |
-| Listing cancelled | [`7eb2942d8b…d171d3`](https://cardanoscan.io/transaction/7eb2942d8bef1b2268e6501fdbd1d1ccc509393c21353596e8c0f5d686d171d3) |
-| Relisted | [`50d23ecb40…35bfd3`](https://cardanoscan.io/transaction/50d23ecb406a871a99918b064868d85ce706b2e03ded893b098a54533235bfd3) |
-| Bought (fee to treasury) | [`6846abd2aa…7b7ec1`](https://cardanoscan.io/transaction/6846abd2aa7f7c2df08f7b09d34edc529b75c5d2b74f8b2c818fb998b57b7ec1) |
-| Final claim, NFT burned | [`2b7d537ca8…e05790`](https://cardanoscan.io/transaction/2b7d537ca8db40452771a4fc528053058a234422ac2f800d19fa24f4cce05790) |
-| Helper funds returned (contributor) | [`dfa431ec5a…95d27e`](https://cardanoscan.io/transaction/dfa431ec5afdf437a43fc34cd6dd955691a90784cf81e4fdad4f24c11e95d27e) |
-| Helper funds returned (buyer) | [`4a158406c9…52e15f`](https://cardanoscan.io/transaction/4a158406c944cde649824b4ec06d7f7167b0d3e7917b63b3d2d2f3f92e52e15f) |
+| Helper wallets funded | [`706f351e9b…a48ffc`](https://cardanoscan.io/transaction/706f351e9b2ca30e7af2cff19e6f3ebf3d3b8720a072c2cd35692ed2d5a48ffc) |
+| Stream created, Position NFT minted | [`508a4071e7…2d09fe`](https://cardanoscan.io/transaction/508a4071e76e7eec91216d320479ce9d0e0ab65613b5b2c9e2751d5cbf2d09fe) |
+| Partial claim | [`12796c6938…618679`](https://cardanoscan.io/transaction/12796c6938560321f41803bbdb01ee72d7b32316c223698798d7e5c4ea618679) |
+| Listed | [`f0ed811a77…7df352`](https://cardanoscan.io/transaction/f0ed811a77769d2b874bd020fcb63d63c28114bc52d7f4cc0d87fc95fe7df352) |
+| Listing cancelled | [`99c61457d6…34a1fd`](https://cardanoscan.io/transaction/99c61457d6f034a95929d7b2c904d496960d7069283df04165df37446334a1fd) |
+| Relisted | [`38e8623368…0997e6`](https://cardanoscan.io/transaction/38e8623368a87b83ca953d4bf1092a578ec26488d68943755aa12f2e560997e6) |
+| Bought (fee to treasury) | [`a8c7d2484a…0a9753`](https://cardanoscan.io/transaction/a8c7d2484ab815678a78927aa0c478d96b1982f9cfbb902960dfacf1c40a9753) |
+| Payroll batch: two streams in one transaction | [`0f3c6a301f…f88c8a`](https://cardanoscan.io/transaction/0f3c6a301fce7ffe72956b434d3270b6ee0c945d2843681eec54c4bb9ff88c8a) |
+| Position split in two | [`5c72d9462f…b518ff`](https://cardanoscan.io/transaction/5c72d9462f59ef23e0c66d8a69a7668af9e910e7b007029618f031dee8b518ff) |
+| Offer placed | [`9b3623cacb…efa4db`](https://cardanoscan.io/transaction/9b3623cacb064ff9b3bb15686e79efb9ff438526dd1645bd712aa26e49efa4db) |
+| Offer accepted (NFT to bidder, fee to treasury) | [`52e32c9636…c6a7e4`](https://cardanoscan.io/transaction/52e32c963657effe5c3d88d5732329f289635ed2baebe3846f6f53a193c6a7e4) |
+| Second offer placed | [`c502941891…09258d`](https://cardanoscan.io/transaction/c5029418915dc132b4bef56330537f8f5de90dcf9d930983caf9cf1cb609258d) |
+| Offer withdrawn by the bidder | [`7d5b4bbcb3…ffbf5d`](https://cardanoscan.io/transaction/7d5b4bbcb3b77d14b2911b4dd62d61d23f78890064ad53091854699e8cffbf5d) |
+| Final claim, NFT burned | [`4ece0039ea…cd0b46`](https://cardanoscan.io/transaction/4ece0039ea17ff82f5bb516be6cb0c3c8a0c9867816d515c7b9628c359cd0b46) |
+| Final claim of the batch stream, NFT burned | [`9cdf38beb7…d1ede6`](https://cardanoscan.io/transaction/9cdf38beb73fbe7fe390b0294dd9e0f5d9f59a7a4865f66a4756741e98d1ede6) |
+| Final claim of the sold half, NFT burned | [`6f11b4ee3b…3b27f6`](https://cardanoscan.io/transaction/6f11b4ee3b8d07a320722bfcff734474bec1eb53bfb772ac7825ecabea3b27f6) |
+| Final claim of the kept half, NFT burned | [`10517abf0d…1f5595`](https://cardanoscan.io/transaction/10517abf0dd43bc8e3f2670325842cfe035db38a5897eb6f6d88aec8521f5595) |
+| Helper funds returned (contributor) | [`5e8c88b69e…36d250`](https://cardanoscan.io/transaction/5e8c88b69e1f0369d44714843421e0d1cbd31c5148cd7297c030cdfb5536d250) |
+| Helper funds returned (buyer) | [`34bb9fff1c…1aa0ef`](https://cardanoscan.io/transaction/34bb9fff1c56da2334339b18ebf292efa9d1cf88b906efb2424cbf76d61aa0ef) |
 
 The Mainnet run used 5 ADA. On Mainnet, use amounts you can afford to lose.
 
