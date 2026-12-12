@@ -77,5 +77,13 @@ listings: _install
 smoke minutes="12": _install
     npx tsx src/cli.ts smoke {{minutes}}
 
+# As a stream's creator, take back what is left after its recovery time.
+recover position: _install
+    npx tsx src/cli.ts recover {{position}}
+
+# Send what the smoke run's saved helper wallets hold back to your wallet.
+return-smoke: _install
+    npx tsx src/cli.ts return-smoke
+
 clean:
     @rm -rf node_modules dist

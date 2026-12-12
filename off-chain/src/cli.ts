@@ -1,10 +1,14 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createInterface } from "node:readline/promises";
+
 import { hasBundledBlueprint, LefturContract } from "./leftur.js";
-import { DEFAULT_PARAMS, runLifecycle } from "./lifecycle.js";
+import { brewWords, DEFAULT_PARAMS, returnAll, runLifecycle, walletFrom } from "./lifecycle.js";
 import {
   createLefturFromEnv,
   createWalletFromEnv,
   type Deployment,
   deploymentFile,
+  envVar,
   type LefturEnv,
   loadDeployment,
   loadEnv,
@@ -28,8 +32,15 @@ import { chainTime, launchSettings, ProtocolSettings } from "./settings.js";
 //   list <position> <askAda> [expiryHours]
 //   buy <listingTxHash>
 //   cancel <listingTxHash>
+//   recover <position>             as the stream's creator, take back what is
+//                                  left after its recovery time
 //   smoke [minutes]                full lifecycle on the configured network,
 //                                  recording every tx hash in the deployment
+//   return-smoke                   send what the smoke run's helper wallets
+//                                  hold back to your wallet
+//
+// On mainnet every command that submits a transaction asks you to type
+// "mainnet" first (or set LEFTUR_CONFIRM_MAINNET=yes).
 
 const ada = (lovelace: bigint) => `${(Number(lovelace) / 1e6).toLocaleString("en-US")} ADA`;
 
@@ -109,7 +120,7 @@ async function settingsInit(treasuryArg?: string) {
   const network = await resolveNetwork(env, provider);
   const address = await wallet.getChangeAddress();
   if (await topupOnDevnet(provider, address, "10000")) console.log("Funded the wallet from the devnet faucet.");
-  const treasury = treasuryArg ?? process.env.TREASURY_ADDRESS ?? address;
+  const treasury = treasuryArg ?? (envVar(env.network, "TREASURY_ADDRESS") || address);
   const launch = await launchSettings({ provider, wallet, network, applyDelay: 0, params: DEFAULT_PARAMS(treasury) });
   await launch.built.sign();
   await launch.built.submit();
@@ -211,6 +222,27 @@ async function showListings() {
   }
 }
 
+// The smoke run's helper wallets (contributor, buyer) are saved here, gitignored,
+// before any ADA is sent to them, so a failed run on a paid network loses nothing.
+const smokeWalletsFile = (network: string) => `.smoke-wallets/${network}.json`;
+
+function smokeWallets(network: string): { contributor: string[]; buyer: string[] } {
+  const path = smokeWalletsFile(network);
+  if (existsSync(path)) return JSON.parse(readFileSync(path, "utf-8"));
+  const w = { contributor: brewWords(), buyer: brewWords() };
+  mkdirSync(".smoke-wallets", { recursive: true });
+  writeFileSync(path, `${JSON.stringify(w, null, 2)}\n`, { mode: 0o600 });
+  return w;
+}
+
+// Smoke sizes: generous on test networks, small on mainnet (real ADA).
+// Override with SMOKE_STREAM_ADA and SMOKE_FUND_ADA.
+function smokeSizes(network: string) {
+  const main = network === "mainnet";
+  const n = (name: string, dflt: number) => BigInt(Math.round(Number(process.env[name] || dflt) * 1e6));
+  return { stream: n("SMOKE_STREAM_ADA", main ? 10 : 100), fund: n("SMOKE_FUND_ADA", main ? 15 : 120) };
+}
+
 async function smoke(minutes = "12") {
   const env = requireEnv();
   const { wallet, provider } = await createWalletFromEnv(env);
@@ -219,16 +251,24 @@ async function smoke(minutes = "12") {
   await topupOnDevnet(provider, address, "10000");
   const existing = loadDeployment(env.network);
   let d: Deployment = existing ?? { network: env.network, settings: undefined as never, txs: {} };
+  const sizes = smokeSizes(env.network);
+  const wallets = smokeWallets(env.network);
   console.log(`Running the full Leftur lifecycle on ${env.network} from ${address}`);
+  console.log(
+    `Stream ${ada(sizes.stream)}, each helper wallet funded with ${ada(sizes.fund + 5_000_000n)} (returned at the end).`,
+  );
+  console.log(`Helper wallets saved in off-chain/${smokeWalletsFile(env.network)}`);
   const result = await runLifecycle({
     provider,
     network,
     networkId: env.networkId,
     operator: wallet,
     settings: existing?.settings,
-    streamLovelace: 100_000_000n,
+    streamLovelace: sizes.stream,
     durationMs: Number(minutes) * 60_000,
-    fundLovelace: 120_000_000n,
+    fundLovelace: sizes.fund,
+    wallets,
+    returnFunds: true,
     log: console.log,
     onStep: (step, hash) => {
       d = { ...d, txs: { ...d.txs, [step]: hash } };
@@ -241,8 +281,66 @@ async function smoke(minutes = "12") {
   console.log(`\nLifecycle complete. Recorded in ${deploymentFile(env.network)}`);
 }
 
+/** Send whatever the saved smoke helper wallets hold back to the operator. */
+async function returnSmoke() {
+  const env = requireEnv();
+  const { wallet, provider } = await createWalletFromEnv(env);
+  const network = await resolveNetwork(env, provider);
+  const path = smokeWalletsFile(env.network);
+  if (!existsSync(path)) throw new Error(`No saved smoke wallets for ${env.network} (${path}).`);
+  const saved = JSON.parse(readFileSync(path, "utf-8")) as { contributor: string[]; buyer: string[] };
+  const to = await wallet.getChangeAddress();
+  for (const [role, words] of Object.entries(saved)) {
+    const helper = walletFrom(provider, env.networkId, words);
+    await helper.init();
+    const built = await returnAll(provider, network, helper, to);
+    if (!built) {
+      console.log(`${role.padEnd(12)} empty`);
+      continue;
+    }
+    await built.sign();
+    await built.submit();
+    await waitForTx(provider, built.txHash);
+    console.log(`${role.padEnd(12)} returned: ${built.txHash}`);
+  }
+}
+
+async function recover(position: string) {
+  const { leftur, provider } = await connect();
+  const s = await leftur.findStream(position);
+  if (!s) throw new Error("Stream not found");
+  const built = await leftur.recover(s, await chainTime(provider));
+  await built.sign();
+  await built.submit();
+  await waitForTx(provider, built.txHash);
+  console.log(`Recovered: ${built.txHash}`);
+}
+
+// Commands that submit transactions.
+const WRITES = new Set(["settings-init", "set-paused", "create", "claim", "list", "buy", "cancel", "recover", "smoke", "return-smoke"]);
+
+/** On mainnet, ask before anything that spends real ADA. */
+async function confirmMainnet(cmd: string | undefined) {
+  if (!cmd || !WRITES.has(cmd)) return;
+  const r = loadEnv();
+  if (!r.ok || r.env.network !== "mainnet" || process.env.LEFTUR_CONFIRM_MAINNET === "yes") return;
+  if (!process.stdin.isTTY) {
+    throw new Error(`"${cmd}" on mainnet spends real ADA. Re-run with LEFTUR_CONFIRM_MAINNET=yes to confirm.`);
+  }
+  console.log(`\n  MAINNET: "${cmd}" submits transactions that spend real ADA.`);
+  console.log("  Leftur's contracts are not audited. Use amounts you can afford to lose.\n");
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = (await rl.question('  Type "mainnet" to continue: ')).trim();
+  rl.close();
+  if (answer !== "mainnet") {
+    console.log("Cancelled. Nothing was submitted.");
+    process.exit(1);
+  }
+}
+
 async function main() {
   const [cmd, ...args] = process.argv.slice(2);
+  await confirmMainnet(cmd);
   switch (cmd) {
     case undefined:
     case "status":
@@ -266,8 +364,12 @@ async function main() {
       return showStreams();
     case "listings":
       return showListings();
+    case "recover":
+      return recover(args[0]!);
     case "smoke":
       return smoke(args[0]);
+    case "return-smoke":
+      return returnSmoke();
     default:
       throw new Error(`Unknown command: ${cmd}`);
   }
