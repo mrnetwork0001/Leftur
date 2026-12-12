@@ -154,7 +154,7 @@ export function Exchange() {
                       {v.label}
                     </Link>
                     <div className="truncate font-mono text-[11px] text-mute">
-                      {v.category} · {v.position.slice(2, 10)}
+                      {v.category} · {v.position.slice(0, 8)}
                       {v.demo && <span className="text-listed"> · demo</span>}
                     </div>
                     <div className="mt-1.5 empty:hidden">

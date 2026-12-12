@@ -26,7 +26,7 @@ function PositionCard({ view, now, offers }: { view: StreamView; now: number; of
           <Link to={`/stream/${view.id}`} className="block truncate font-semibold text-paper hover:text-azure">
             {view.label}
           </Link>
-          <div className="mt-0.5 font-mono text-[11px] text-mute">{view.position.slice(2, 18)}…</div>
+          <div className="mt-0.5 font-mono text-[11px] text-mute">{view.position.slice(0, 16)}…</div>
         </div>
         <StatePill state={view.state} />
       </div>
@@ -213,10 +213,10 @@ export function Portfolio() {
                   <div className="min-w-0">
                     {o.stream ? (
                       <Link to={`/stream/${o.unit}`} className="block truncate font-medium text-paper hover:text-azure">
-                        {labelOf(o) ?? `Stream ${o.datum.position.slice(2, 10)}`}
+                        {labelOf(o) ?? `Stream ${o.datum.position.slice(0, 8)}`}
                       </Link>
                     ) : (
-                      <div className="truncate font-medium text-paper">Position {o.datum.position.slice(2, 10)}</div>
+                      <div className="truncate font-medium text-paper">Position {o.datum.position.slice(0, 8)}</div>
                     )}
                     <div className="mt-1 text-sm text-dim">
                       Your offer <span className="num text-paper">{offerAmountText(o)}</span>

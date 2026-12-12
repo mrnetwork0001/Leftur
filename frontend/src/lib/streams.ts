@@ -58,7 +58,7 @@ export function fromLive(s: LiveStream, l?: LiveListing): StreamView {
   return {
     id: s.unit,
     position: s.datum.position,
-    label: `Stream ${s.datum.position.slice(2, 10)}`,
+    label: `Stream ${s.datum.position.slice(0, 8)}`,
     category: asset.unit === "lovelace" ? "ADA stream" : `${tickerOf(asset.unit)} stream`,
     asset: assetInfo(asset.unit),
     stream: { total: asset.total, locked: s.locked[asset.unit] ?? 0n, start: s.datum.start, end: s.datum.end },

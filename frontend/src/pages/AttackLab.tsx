@@ -302,7 +302,7 @@ export function AttackLab() {
                           />
                           <span className="min-w-0">
                             <span className="block truncate text-[14px] text-paper">
-                              Offer for stream {o.datum.position.slice(2, 10)}
+                              Offer for stream {o.datum.position.slice(0, 8)}
                             </span>
                             <span className="block truncate font-mono text-[11px] text-mute">
                               bidder {shortAddr(o.datum.bidder, 12, 5)}

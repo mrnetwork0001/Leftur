@@ -53,7 +53,7 @@ export function Certificate({
     >
       <div className="flex items-baseline justify-between gap-3 border-b-2 border-[#10162a]/80 pb-2 font-mono text-[10px] tracking-[0.18em] text-[#10162a]/70">
         <span>LEFTUR · POSITION CERTIFICATE</span>
-        <span>NO. {view.position.slice(2, 10).toUpperCase()}</span>
+        <span>NO. {view.position.slice(0, 8).toUpperCase()}</span>
       </div>
 
       <div className="mt-4">
