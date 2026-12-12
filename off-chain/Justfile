@@ -64,6 +64,32 @@ buy txhash: _install
 cancel txhash: _install
     npx tsx src/cli.ts cancel {{txhash}}
 
+# Open one <ada> stream per recipient in a single transaction (payroll).
+batch ada minutes +recipients: _install
+    npx tsx src/cli.ts batch {{ada}} {{minutes}} {{recipients}}
+
+# Split Position NFT <position> in two; the first part gets <ada> of its total.
+split position ada: _install
+    npx tsx src/cli.ts split {{position}} {{ada}}
+
+# Bid <ada> for Position NFT <position>, optionally expiring after [hours].
+offer position ada hours="": _install
+    npx tsx src/cli.ts offer {{position}} {{ada}} {{hours}}
+
+# As the holder, accept, or as the bidder, withdraw, the offer made by <txhash>.
+accept txhash: _install
+    npx tsx src/cli.ts accept {{txhash}}
+
+withdraw txhash: _install
+    npx tsx src/cli.ts withdraw {{txhash}}
+
+offers: _install
+    npx tsx src/cli.ts offers
+
+# On a test network: open demo streams, list them and place offers.
+seed: _install
+    npx tsx src/cli.ts seed
+
 # Every open stream and listing.
 streams: _install
     npx tsx src/cli.ts streams

@@ -1,7 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 
-import { hasBundledBlueprint, LefturContract } from "./leftur.js";
+import { mint, type NativeScript, output, resolveNativeScriptHash, TxBuilder } from "@meshsdk/core";
+
+import { hasBundledBlueprint, LefturContract, paymentKeyHash } from "./leftur.js";
 import { brewWords, DEFAULT_PARAMS, returnAll, runLifecycle, walletFrom } from "./lifecycle.js";
 import {
   createLefturFromEnv,
@@ -32,6 +34,15 @@ import { chainTime, launchSettings, ProtocolSettings } from "./settings.js";
 //   list <position> <askAda> [expiryHours]
 //   buy <listingTxHash>
 //   cancel <listingTxHash>
+//   batch <ada> <minutes> <recipient> [recipient ...]
+//                                  open one stream per recipient in one transaction
+//   split <position> <firstAda>    split a position in two (to sell part of it)
+//   offer <position> <ada> [expiryHours]
+//   accept <offerTxHash>           as the NFT's holder, take an offer
+//   withdraw <offerTxHash>         as the bidder, take an offer back
+//   offers                         list open offers
+//   seed                           on a test network: open demo streams, list
+//                                  them, and place offers, so the market has stock
 //   recover <position>             as the stream's creator, take back what is
 //                                  left after its recovery time
 //   smoke [minutes]                full lifecycle on the configured network,
@@ -80,6 +91,8 @@ function recordScripts(d: Deployment, leftur: LefturContract, settings: Protocol
     vaultAddress: leftur.scripts.vault.address,
     marketHash: leftur.scripts.market.hash,
     marketAddress: leftur.scripts.market.address,
+    offerHash: leftur.scripts.offer.hash,
+    offerAddress: leftur.scripts.offer.address,
   };
 }
 
@@ -106,12 +119,17 @@ async function status() {
   console.log(`Settings NFT   ${settings.ref.policyId}`);
   console.log(`Vault / NFT    ${leftur.scripts.vault.hash}  ${leftur.scripts.vault.address}`);
   console.log(`Market         ${leftur.scripts.market.hash}  ${leftur.scripts.market.address}`);
+  console.log(`Offers         ${leftur.scripts.offer.hash}  ${leftur.scripts.offer.address}`);
   console.log(
     `Params         paused=${params.paused} trade=${params.tradeFeeBps}bps create=${params.createFeeBps}bps treasury=${params.treasury}`,
   );
   if (pending) console.log(`Pending        applies after ${new Date(pending.applyAfter).toISOString()}`);
-  const [streams, listings] = await Promise.all([leftur.fetchStreams(), leftur.fetchListings()]);
-  console.log(`On chain       ${streams.length} stream(s), ${listings.length} listing(s)`);
+  const [streams, listings, offers] = await Promise.all([
+    leftur.fetchStreams(),
+    leftur.fetchListings(),
+    leftur.fetchOffers(),
+  ]);
+  console.log(`On chain       ${streams.length} stream(s), ${listings.length} listing(s), ${offers.length} offer(s)`);
 }
 
 async function settingsInit(treasuryArg?: string) {
@@ -222,6 +240,176 @@ async function showListings() {
   }
 }
 
+const toLovelace = (adaAmount: string | number) => BigInt(Math.round(Number(adaAmount) * 1e6));
+
+async function batch(adaAmount: string, minutes: string, recipients: string[]) {
+  const { leftur, provider } = await connect();
+  const start = await chainTime(provider);
+  const r = await leftur.createStreams(
+    recipients.map((recipient) => ({
+      unit: "lovelace",
+      amount: toLovelace(adaAmount),
+      start,
+      end: start + Number(minutes) * 60_000,
+      recipient,
+    })),
+  );
+  await r.built.sign();
+  await r.built.submit();
+  await waitForTx(provider, r.built.txHash);
+  console.log(`${recipients.length} streams created: ${r.built.txHash}`);
+  r.positions.forEach((p, i) => console.log(`  ${p}  →  ${recipients[i]}`));
+}
+
+async function split(position: string, firstAda: string) {
+  const { leftur, provider } = await connect();
+  const s = await leftur.findStream(position);
+  if (!s) throw new Error("Stream not found");
+  const r = await leftur.split(s, toLovelace(firstAda));
+  await r.built.sign();
+  await r.built.submit();
+  await waitForTx(provider, r.built.txHash);
+  console.log(`Split: ${r.built.txHash}\n  ${r.positions[0]}\n  ${r.positions[1]}`);
+}
+
+async function offer(position: string, adaAmount: string, expiryHours?: string) {
+  const { leftur, provider } = await connect();
+  const expiry = expiryHours ? (await chainTime(provider)) + Number(expiryHours) * 3_600_000 : null;
+  const built = await leftur.makeOffer({ position, offerUnit: "lovelace", offerAmount: toLovelace(adaAmount), expiry });
+  await built.sign();
+  await built.submit();
+  await waitForTx(provider, built.txHash);
+  console.log(`Offer placed: ${built.txHash}`);
+}
+
+async function acceptOrWithdraw(kind: "accept" | "withdraw", txHash: string) {
+  const { leftur, provider } = await connect();
+  const o = await leftur.offerFromTx(txHash);
+  if (!o) throw new Error("Offer not found");
+  const built =
+    kind === "accept" ? (await leftur.acceptOffer(o, await chainTime(provider))).built : await leftur.withdrawOffer(o);
+  await built.sign();
+  await built.submit();
+  await waitForTx(provider, built.txHash);
+  console.log(`${kind === "accept" ? "Accepted" : "Withdrawn"}: ${built.txHash}`);
+}
+
+async function showOffers() {
+  const { leftur } = await connect();
+  for (const o of await leftur.fetchOffers()) {
+    console.log(`${o.utxo.input.txHash}#${o.utxo.input.outputIndex}  ${o.datum.position}  offers ${ada(o.datum.offerAmount)}`);
+  }
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Stock a test network's market: the operator opens six streams for a seller
+ * wallet in one batch (five in ADA, one in a freshly minted test token), the
+ * seller lists most of them at a discount, and a bidder wallet places offers.
+ * The seller and bidder are the smoke run's saved helper wallets.
+ */
+async function seed() {
+  const env = requireEnv();
+  if (env.network === "mainnet") throw new Error("seed is for test networks only");
+  const { leftur, provider, wallet, deployment } = await connect();
+  const network = await resolveNetwork(env, provider);
+  const saved = smokeWallets(env.network);
+  const sellerWallet = walletFrom(provider, env.networkId, saved.contributor);
+  const bidderWallet = walletFrom(provider, env.networkId, saved.buyer);
+  await sellerWallet.init();
+  await bidderWallet.init();
+  const [operator, seller, bidder] = await Promise.all(
+    [wallet, sellerWallet, bidderWallet].map((w) => w.getChangeAddress()),
+  );
+  const as = (w: typeof wallet) =>
+    new LefturContract({ provider, network, networkId: env.networkId, wallet: w, settings: leftur.settings });
+  const txs: Record<string, string> = {};
+  const send = async (step: string, built: Awaited<ReturnType<LefturContract["list"]>>, address?: string) => {
+    await built.sign();
+    await built.submit();
+    await waitForTx(provider, built.txHash, address);
+    txs[step] = built.txHash;
+    console.log(`  ✓ ${step.padEnd(16)} ${built.txHash}`);
+  };
+
+  // A test token, minted under a policy only the operator's key can use.
+  const script: NativeScript = { type: "sig", keyHash: paymentKeyHash(operator) };
+  const tokenName = Buffer.from("tLFT").toString("hex");
+  const tokenUnit = resolveNativeScriptHash(script) + tokenName;
+  const builder = new TxBuilder({ network, provider });
+  await send(
+    "seed-fund",
+    await builder.build(
+      [
+        mint.native({ script, assets: { [tokenName]: 1_000_000n } }),
+        output({ address: operator, value: { [tokenUnit]: 1_000_000n } }),
+        output({ address: seller, value: { lovelace: 5_000_000n } }),
+        output({ address: seller, value: { lovelace: 40_000_000n } }),
+        output({ address: bidder, value: { lovelace: 5_000_000n } }),
+        output({ address: bidder, value: { lovelace: 700_000_000n } }),
+      ],
+      { payer: wallet },
+    ),
+    bidder,
+  );
+
+  const now = await chainTime(provider);
+  // [amount, days long, share already elapsed, ask as a share of what is left (null = not listed)]
+  const plan: [string, bigint, number, number, number | null][] = [
+    ["lovelace", 1_200_000_000n, 180, 0.2, 0.9],
+    ["lovelace", 450_000_000n, 90, 0.1, 0.94],
+    ["lovelace", 2_400_000_000n, 365, 0, 0.82],
+    ["lovelace", 300_000_000n, 30, 0.5, 0.97],
+    ["lovelace", 900_000_000n, 270, 0.05, null],
+    [tokenUnit, 250_000n, 120, 0.25, null],
+  ];
+  const opened = await as(wallet).createStreams(
+    plan.map(([unit, amount, days, elapsed]) => {
+      const start = now - Math.floor(days * DAY_MS * elapsed);
+      return { unit, amount, start, end: start + days * DAY_MS, recipient: seller };
+    }),
+  );
+  await send("seed-create", opened.built, seller);
+
+  const sellerSide = as(sellerWallet);
+  for (const [i, [, amount, , elapsed, askShare]] of plan.entries()) {
+    const position = opened.positions[i]!;
+    const left = Number(amount) * (1 - elapsed);
+    if (plan[i]![0] !== "lovelace") {
+      // The token stream is listed for ADA at a flat price.
+      await send(`seed-list-${i + 1}`, await sellerSide.list({ position, askUnit: "lovelace", askAmount: 60_000_000n }), seller);
+    } else if (askShare !== null) {
+      await send(
+        `seed-list-${i + 1}`,
+        await sellerSide.list({
+          position,
+          askUnit: "lovelace",
+          askAmount: BigInt(Math.round((left * askShare) / 1e6)) * 1_000_000n,
+          expiry: i === 1 ? now + 14 * DAY_MS : null,
+        }),
+        seller,
+      );
+    }
+  }
+
+  // Two bids: one on the unlisted stream, one under the ask of a listed one.
+  const bidderSide = as(bidderWallet);
+  await send(
+    "seed-offer-1",
+    await bidderSide.makeOffer({ position: opened.positions[4]!, offerUnit: "lovelace", offerAmount: 400_000_000n, expiry: now + 7 * DAY_MS }),
+    bidder,
+  );
+  await send(
+    "seed-offer-2",
+    await bidderSide.makeOffer({ position: opened.positions[3]!, offerUnit: "lovelace", offerAmount: 130_000_000n, expiry: now + 7 * DAY_MS }),
+    bidder,
+  );
+
+  saveDeployment({ ...deployment, txs: { ...deployment.txs, ...txs } });
+  console.log(`\nSeeded. Test token unit: ${tokenUnit}`);
+}
+
 // The smoke run's helper wallets (contributor, buyer) are saved here, gitignored,
 // before any ADA is sent to them, so a failed run on a paid network loses nothing.
 const smokeWalletsFile = (network: string) => `.smoke-wallets/${network}.json`;
@@ -240,7 +428,13 @@ function smokeWallets(network: string): { contributor: string[]; buyer: string[]
 function smokeSizes(network: string) {
   const main = network === "mainnet";
   const n = (name: string, dflt: number) => BigInt(Math.round(Number(process.env[name] || dflt) * 1e6));
-  return { stream: n("SMOKE_STREAM_ADA", main ? 10 : 100), fund: n("SMOKE_FUND_ADA", main ? 15 : 120) };
+  const opt = (name: string) => (process.env[name] ? n(name, 0) : undefined);
+  return {
+    stream: n("SMOKE_STREAM_ADA", main ? 10 : 100),
+    fund: n("SMOKE_FUND_ADA", main ? 15 : 120),
+    batch: opt("SMOKE_BATCH_ADA"),
+    offer: opt("SMOKE_OFFER_ADA"),
+  };
 }
 
 async function smoke(minutes = "12") {
@@ -255,7 +449,11 @@ async function smoke(minutes = "12") {
   // Stop before spending anything if the wallet cannot cover the whole run:
   // both helper wallets (5 ADA collateral + their balance each), the stream,
   // and a margin for fees and minimum-ADA outputs (plus Settings if new).
-  const needed = 2n * (sizes.fund + 5_000_000n) + sizes.stream + (existing ? 4_000_000n : 7_000_000n);
+  const needed =
+    2n * (sizes.fund + 5_000_000n) +
+    sizes.stream +
+    2n * (sizes.batch ?? sizes.stream / 2n) +
+    (existing ? 7_000_000n : 10_000_000n);
   const balance = (await provider.fetchAddressUTxOs(address)).reduce(
     (sum, u) => sum + BigInt(u.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? 0),
     0n,
@@ -279,6 +477,8 @@ async function smoke(minutes = "12") {
     operator: wallet,
     settings: existing?.settings,
     streamLovelace: sizes.stream,
+    batchLovelace: sizes.batch,
+    offerLovelace: sizes.offer,
     durationMs: Number(minutes) * 60_000,
     fundLovelace: sizes.fund,
     wallets,
@@ -331,7 +531,10 @@ async function recover(position: string) {
 }
 
 // Commands that submit transactions.
-const WRITES = new Set(["settings-init", "set-paused", "create", "claim", "list", "buy", "cancel", "recover", "smoke", "return-smoke"]);
+const WRITES = new Set([
+  "settings-init", "set-paused", "create", "claim", "list", "buy", "cancel", "recover", "smoke", "return-smoke",
+  "batch", "split", "offer", "accept", "withdraw", "seed",
+]);
 
 /** On mainnet, ask before anything that spends real ADA. */
 async function confirmMainnet(cmd: string | undefined) {
@@ -380,6 +583,23 @@ async function main() {
       return showListings();
     case "recover":
       return recover(args[0]!);
+    case "batch":
+      if (args.length < 3) throw new Error("usage: batch <ada> <minutes> <recipient> [recipient ...]");
+      return batch(args[0]!, args[1]!, args.slice(2));
+    case "split":
+      if (args.length < 2) throw new Error("usage: split <position> <firstAda>");
+      return split(args[0]!, args[1]!);
+    case "offer":
+      if (args.length < 2) throw new Error("usage: offer <position> <ada> [expiryHours]");
+      return offer(args[0]!, args[1]!, args[2]);
+    case "accept":
+      return acceptOrWithdraw("accept", args[0]!);
+    case "withdraw":
+      return acceptOrWithdraw("withdraw", args[0]!);
+    case "offers":
+      return showOffers();
+    case "seed":
+      return seed();
     case "smoke":
       return smoke(args[0]);
     case "return-smoke":

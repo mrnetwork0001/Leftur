@@ -220,6 +220,8 @@ export type Deployment = {
   vaultAddress?: string;
   marketHash?: string;
   marketAddress?: string;
+  offerHash?: string;
+  offerAddress?: string;
   /** Lifecycle step → tx hash. */
   txs: Record<string, string>;
 };
