@@ -12,7 +12,7 @@ const appLinks = [
   { to: "/create", label: "Create" },
   { to: "/payroll", label: "Payroll" },
   { to: "/portfolio", label: "My streams" },
-  { to: "/verify", label: "Proof" },
+  { to: "/verify", label: "Proof", wide: true },
 ];
 
 // Second row of destinations, behind "More" so the bar fits a laptop.
@@ -20,6 +20,7 @@ const moreLinks = [
   { to: "/revenue", label: "Revenue", hint: "Fees the treasury has earned, read from the chain" },
   { to: "/attacks", label: "Attack lab", hint: "Try to cheat the validators; watch them refuse" },
   { to: "/docs", label: "Docs", hint: "Guides, protocol, SDK" },
+  { to: "/verify", label: "Proof", hint: "Script addresses and every lifecycle transaction", narrow: true },
 ];
 
 // The landing page's menu follows its own sections.
@@ -54,7 +55,7 @@ function useActiveSection(ids: string[], enabled: boolean) {
 }
 
 const pill = (on: boolean) =>
-  `rounded-full px-3.5 py-1.5 text-[13.5px] transition ${on ? "bg-white/[0.07] text-paper" : "text-mute hover:text-paper"}`;
+  `whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13.5px] transition lg:px-3.5 ${on ? "bg-white/[0.07] text-paper" : "text-mute hover:text-paper"}`;
 
 const landingIds = landingLinks.map((l) => l.id);
 
@@ -101,7 +102,11 @@ export function Layout() {
                   ]
                 : [
                     ...appLinks.map((l) => (
-                      <NavLink key={l.to} to={l.to} className={({ isActive }) => pill(isActive)}>
+                      <NavLink
+                        key={l.to}
+                        to={l.to}
+                        className={({ isActive }) => `${pill(isActive)} ${"wide" in l ? "hidden lg:block" : ""}`}
+                      >
                         {l.label}
                       </NavLink>
                     )),
@@ -123,7 +128,7 @@ export function Layout() {
                               key={l.to}
                               to={l.to}
                               className={({ isActive }) =>
-                                `block rounded-xl px-3.5 py-2.5 transition hover:bg-white/[0.06] ${isActive ? "bg-white/[0.05]" : ""}`
+                                `block rounded-xl px-3.5 py-2.5 transition hover:bg-white/[0.06] ${isActive ? "bg-white/[0.05]" : ""} ${"narrow" in l ? "lg:hidden" : ""}`
                               }
                             >
                               <div className="text-[13.5px] text-paper">{l.label}</div>
