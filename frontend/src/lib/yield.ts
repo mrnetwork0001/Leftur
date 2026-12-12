@@ -84,6 +84,8 @@ export function fmtAmount(v: bigint | number, decimals = 6, maxFrac = 2): string
 
 export function fmtPct(x: number | null, digits = 1): string {
   if (x === null || !Number.isFinite(x)) return "—";
+  // A price at or under what is claimable today has no meaningful rate.
+  if (x > 9.99) return ">999%";
   return `${(x * 100).toFixed(digits)}%`;
 }
 
@@ -92,5 +94,7 @@ export function fmtDuration(ms: number): string {
   const days = ms / 86_400_000;
   if (days >= 60) return `${Math.round(days / 30.4)} mo`;
   if (days >= 2) return `${Math.round(days)} d`;
+  // A 10 minute demo stream must not read "1 h left".
+  if (ms < 3_600_000) return `${Math.max(1, Math.round(ms / 60_000))} min`;
   return `${Math.max(1, Math.round(ms / 3_600_000))} h`;
 }
