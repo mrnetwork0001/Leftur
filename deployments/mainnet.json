@@ -9,7 +9,17 @@
     "applyDelay": 0
   },
   "txs": {
-    "settings": "509ec3c64b46c37a4f7c0cb50878713f829878f3e1827c9321e11050ab501cca"
+    "settings": "509ec3c64b46c37a4f7c0cb50878713f829878f3e1827c9321e11050ab501cca",
+    "fund": "fcc46674812aa88269c731e71120c872b042469e38cd88d8e1b5ce14bacc4a82",
+    "create": "ff4e52a91861e0bd4389ca1efe055e54090d6781c99ecfc665e86fca9eb35540",
+    "claim-partial": "82171fcffb3443e3da775f12d0be8e2ed1d85f3dc4ef0af22c0418b0b0e627a5",
+    "list": "b4e127db0788f860708e64deab92234251b771119f7c2def5c34628ecfe910d8",
+    "cancel": "7eb2942d8bef1b2268e6501fdbd1d1ccc509393c21353596e8c0f5d686d171d3",
+    "relist": "50d23ecb406a871a99918b064868d85ce706b2e03ded893b098a54533235bfd3",
+    "buy": "6846abd2aa7f7c2df08f7b09d34edc529b75c5d2b74f8b2c818fb998b57b7ec1",
+    "claim-final": "2b7d537ca8db40452771a4fc528053058a234422ac2f800d19fa24f4cce05790",
+    "return-contributor": "dfa431ec5afdf437a43fc34cd6dd955691a90784cf81e4fdad4f24c11e95d27e",
+    "return-buyer": "4a158406c944cde649824b4ec06d7f7167b0d3e7917b63b3d2d2f3f92e52e15f"
   },
   "settingsPolicyId": "c3eb4f8ec8834f692caa6f8aeab7f87862b97eda67610ab4a3414db0",
   "settingsTokenName": "73657474696e6773",
