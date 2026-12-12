@@ -7,24 +7,27 @@ import { config, explorer } from "../lib/config";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
-/** The mark: an L whose foot is a vesting bar, part released and part still locked. */
+/**
+ * The mark: three strokes turning one corner, each shorter than the last.
+ * Several streams, each with less left to vest; the outer one is the brand blue.
+ */
+export function BrandMark({ className = "h-7 w-7", fg = "#eceae4", accent = "#2f5bff" }: { className?: string; fg?: string; accent?: string }) {
+  return (
+    <svg viewBox="5 4 92 92" className={className} fill="none" strokeWidth="9" strokeLinecap="round" aria-hidden>
+      <path d="M14 10V48A40 40 0 0 0 54 88H90" stroke={accent} />
+      <path d="M30 10V48A24 24 0 0 0 54 72H78" stroke={fg} />
+      <path d="M46 10V48A8 8 0 0 0 54 56H64" stroke={fg} />
+    </svg>
+  );
+}
+
 export function Logo({ className = "", withWord = true }: { className?: string; withWord?: boolean }) {
   return (
     <span className={cx("inline-flex items-center gap-2.5", className)}>
-      <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden>
-        <defs>
-          <linearGradient id="lg-mark" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#5b7dff" />
-            <stop offset="1" stopColor="#1b3fd6" />
-          </linearGradient>
-        </defs>
-        <rect width="32" height="32" rx="8" fill="url(#lg-mark)" />
-        <rect x="0.5" y="0.5" width="31" height="31" rx="7.5" fill="none" stroke="#fff" strokeOpacity=".25" />
-        <rect x="8" y="7" width="4" height="18" rx="2" fill="#fff" />
-        <rect x="8" y="21" width="9" height="4" rx="2" fill="#fff" />
-        <rect x="17" y="21" width="8" height="4" rx="2" fill="#fff" fillOpacity=".38" />
-      </svg>
-      {withWord && <span className="text-[17px] font-semibold tracking-tight text-paper">Leftur</span>}
+      <BrandMark />
+      {withWord && (
+        <span className="font-brand text-[21px] font-semibold leading-none tracking-[-0.045em] text-paper">leftur</span>
+      )}
     </span>
   );
 }
