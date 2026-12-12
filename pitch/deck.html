@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Leftur pitch deck</title>
+<!--
+  Source of the Leftur pitch deck. Do not open this file directly to print it:
+  run `node pitch/build.mjs`, which fills every {{PLACEHOLDER}} (deployment
+  addresses and transaction hashes, test counts, team name, fonts and logos)
+  and writes pitch/Leftur-pitch.pdf.
+-->
+<style>
+@font-face { font-family: "Instrument Serif"; font-style: normal; font-weight: 400; src: url("{{FONT:InstrumentSerif-Regular.woff2}}") format("woff2"); }
+@font-face { font-family: "Instrument Serif"; font-style: italic; font-weight: 400; src: url("{{FONT:InstrumentSerif-Italic.woff2}}") format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 400 700; src: url("{{FONT:PlusJakartaSans.woff2}}") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400 500; src: url("{{FONT:JetBrainsMono.woff2}}") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 600; src: url("{{FONT:SpaceGrotesk.woff2}}") format("woff2"); }
+
+:root {
+  --ink: #07090f; --panel: #0d111b; --raised: #131a29; --line: #1c2334; --line-strong: #2a3349;
+  --paper: #eceae4; --dim: #a5aab7; --mute: #767d8d;
+  --cobalt: #2f5bff; --azure: #8ea9ff; --stream: #79d4c0; --listed: #f0b45c; --refused: #f08f7d;
+  --display: "Instrument Serif", Georgia, serif;
+  --sans: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --brand: "Space Grotesk", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+}
+@page { size: 1920px 1080px; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--ink); }
+body { font-family: var(--sans); color: var(--paper); -webkit-font-smoothing: antialiased; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+a { color: inherit; text-decoration: none; }
+
+.slide {
+  position: relative; width: 1920px; height: 1080px; overflow: hidden;
+  background: var(--ink); padding: 150px 112px 110px;
+  page-break-after: always; break-after: page;
+  display: flex; flex-direction: column;
+}
+.slide:last-child { page-break-after: auto; break-after: auto; }
+.top { position: absolute; top: 56px; left: 112px; right: 112px; display: flex; justify-content: space-between; align-items: center; }
+.brand { display: flex; align-items: center; gap: 14px; font-family: var(--brand); font-weight: 600; font-size: 28px; letter-spacing: -0.01em; }
+.brand svg { width: 34px; height: 34px; }
+.kicker { font-family: var(--mono); font-size: 19px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--azure); }
+.foot { position: absolute; bottom: 48px; left: 112px; right: 112px; display: flex; justify-content: space-between; font-family: var(--mono); font-size: 17px; color: var(--mute); letter-spacing: 0.04em; }
+
+h1 { font-family: var(--display); font-weight: 400; font-size: 82px; line-height: 1.04; letter-spacing: -0.012em; max-width: 1560px; }
+h1 em { font-style: italic; color: var(--azure); }
+.lead { font-size: 31px; line-height: 1.42; color: var(--dim); max-width: 1420px; margin-top: 26px; }
+.lead b, p b, li b, td b { color: var(--paper); font-weight: 600; }
+.body { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+.mono { font-family: var(--mono); }
+code { font-family: var(--mono); font-size: 0.9em; color: var(--azure); }
+.c-stream { color: var(--stream); } .c-listed { color: var(--listed); } .c-refused { color: var(--refused); } .c-azure { color: var(--azure); } .c-dim { color: var(--dim); }
+
+.card { background: var(--panel); border: 1.5px solid var(--line-strong); border-radius: 22px; padding: 34px 36px; }
+.card h3 { font-size: 30px; font-weight: 600; line-height: 1.2; }
+.card p { font-size: 24px; line-height: 1.45; color: var(--dim); margin-top: 12px; }
+.tag { display: inline-block; font-family: var(--mono); font-size: 16px; letter-spacing: 0.1em; text-transform: uppercase; padding: 6px 12px; border-radius: 999px; border: 1.5px solid currentColor; }
+.grid { display: grid; gap: 26px; }
+.g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+
+/* 1 title */
+.title h1 { font-size: 220px; font-family: var(--brand); font-weight: 600; letter-spacing: -0.045em; line-height: 0.95; }
+.title .sub { font-family: var(--display); font-size: 68px; line-height: 1.1; margin-top: 34px; max-width: 1300px; }
+.title .sub em { color: var(--azure); }
+.chips { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 52px; }
+.chip { font-size: 24px; font-weight: 500; padding: 13px 24px; border-radius: 999px; background: var(--raised); border: 1.5px solid var(--line-strong); display: flex; align-items: center; gap: 12px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--stream); display: inline-block; }
+.stack { display: flex; align-items: center; gap: 40px; margin-top: 60px; color: var(--dim); font-size: 22px; }
+.stack .lg { display: flex; align-items: center; gap: 12px; }
+.stack img { height: 38px; width: auto; }
+.title .mark { position: absolute; right: 80px; top: 190px; width: 560px; height: 560px; opacity: 0.95; }
+
+/* 3 diagram */
+.dia { display: grid; grid-template-columns: 330px 1fr 560px 1fr 330px; grid-template-rows: auto auto auto; align-items: center; margin-top: 34px; row-gap: 18px; }
+.actor { background: var(--panel); border: 1.5px solid var(--line-strong); border-radius: 22px; padding: 26px 28px; }
+.actor .who { font-family: var(--mono); font-size: 17px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--mute); }
+.actor .amt { font-size: 38px; font-weight: 600; margin-top: 8px; letter-spacing: -0.01em; }
+.actor .note { font-size: 21px; color: var(--dim); margin-top: 6px; line-height: 1.35; }
+.txbox { background: var(--raised); border: 2px solid var(--cobalt); border-radius: 26px; padding: 30px 34px; grid-row: 1 / span 2; grid-column: 3; align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+.txbox .who { font-family: var(--mono); font-size: 17px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--azure); }
+.txbox h3 { font-size: 34px; font-weight: 600; margin-top: 8px; }
+.txbox ul { list-style: none; margin-top: 16px; }
+.txbox li { font-size: 22px; line-height: 1.4; color: var(--dim); padding-left: 30px; position: relative; margin-top: 9px; }
+.txbox li::before { content: ""; position: absolute; left: 2px; top: 11px; width: 14px; height: 8px; border-left: 3px solid var(--stream); border-bottom: 3px solid var(--stream); transform: rotate(-45deg); }
+.arrows { display: flex; flex-direction: column; gap: 30px; padding: 0 16px; }
+.arw { position: relative; text-align: center; font-size: 22px; font-weight: 600; padding-bottom: 14px; }
+.arw small { display: block; font-size: 17px; font-weight: 400; color: var(--mute); font-family: var(--mono); margin-top: 2px; }
+.arw::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: currentColor; border-radius: 2px; }
+.arw::before { content: ""; position: absolute; bottom: -7px; width: 0; height: 0; border-top: 8.5px solid transparent; border-bottom: 8.5px solid transparent; }
+.arw.r::before { right: -2px; border-left: 15px solid currentColor; }
+.arw.l::before { left: -2px; border-right: 15px solid currentColor; }
+.settings { grid-column: 3; grid-row: 3; text-align: center; font-size: 21px; color: var(--dim); border: 1.5px dashed var(--line-strong); border-radius: 16px; padding: 14px 20px; position: relative; margin-top: 22px; }
+.settings::before { content: ""; position: absolute; left: 50%; top: -24px; height: 22px; border-left: 2px dashed var(--mute); }
+.flow { display: flex; align-items: center; gap: 14px; margin-top: 30px; font-size: 22px; color: var(--dim); }
+.flow .st { background: var(--panel); border: 1.5px solid var(--line-strong); border-radius: 14px; padding: 12px 18px; }
+.flow .st b { color: var(--paper); font-weight: 600; }
+.flow .sep { color: var(--mute); font-size: 26px; }
+
+/* 4 worked example */
+.calc { display: grid; grid-template-columns: 1.05fr 1fr; gap: 34px; margin-top: 40px; }
+.rows { width: 100%; border-collapse: collapse; }
+.rows td { font-size: 26px; padding: 15px 0; border-bottom: 1.5px solid var(--line); color: var(--dim); vertical-align: baseline; }
+.rows td:last-child { text-align: right; color: var(--paper); font-family: var(--mono); font-size: 25px; white-space: nowrap; }
+.rows tr:last-child td { border-bottom: 0; }
+.big { font-family: var(--display); font-size: 150px; line-height: 1; letter-spacing: -0.02em; }
+.formula { font-family: var(--mono); font-size: 22px; line-height: 1.7; color: var(--dim); background: var(--ink); border: 1.5px solid var(--line); border-radius: 14px; padding: 18px 22px; margin-top: 22px; }
+.formula b { color: var(--paper); font-weight: 500; }
+.fine { font-size: 20px; line-height: 1.45; color: var(--mute); margin-top: 22px; }
+
+/* 5 features */
+.feat { padding: 26px 28px; border-radius: 20px; }
+.feat h3 { font-size: 27px; }
+.feat p { font-size: 21.5px; margin-top: 9px; line-height: 1.4; }
+.feat .tag { margin-bottom: 14px; font-size: 14.5px; padding: 5px 11px; }
+
+/* tables */
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl th { text-align: left; font-family: var(--mono); font-weight: 500; font-size: 16px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--mute); padding: 0 16px 12px 0; border-bottom: 1.5px solid var(--line-strong); }
+.tbl td { font-size: 23px; line-height: 1.35; padding: 14px 16px 14px 0; border-bottom: 1.5px solid var(--line); color: var(--dim); vertical-align: top; }
+.tbl td.n { font-family: var(--mono); color: var(--mute); width: 52px; }
+.tbl td.t { color: var(--paper); font-weight: 600; }
+.tbl td.c, .tbl th.c { text-align: right; padding-right: 0; font-family: var(--mono); color: var(--stream); white-space: nowrap; }
+.sec td { font-size: 20.5px; padding: 9.5px 16px 9.5px 0; }
+
+.illus { border: 2px dashed var(--listed); border-radius: 22px; padding: 28px 32px; background: rgba(240,180,92,0.05); }
+.illus .tag { color: var(--listed); }
+.illus table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+.illus td { font-size: 22px; padding: 9px 0; color: var(--dim); border-bottom: 1.5px solid var(--line); }
+.illus td:last-child { text-align: right; font-family: var(--mono); color: var(--paper); white-space: nowrap; }
+.illus tr.sum td { border-bottom: 0; font-weight: 600; color: var(--paper); font-size: 25px; padding-top: 14px; }
+.illus tr.sum td:last-child { color: var(--listed); }
+ul.plain { list-style: none; }
+ul.plain li { font-size: 24px; line-height: 1.4; color: var(--dim); padding-left: 28px; position: relative; margin-top: 12px; }
+ul.plain li::before { content: ""; position: absolute; left: 0; top: 13px; width: 10px; height: 10px; border-radius: 50%; background: var(--cobalt); }
+
+/* attack lab */
+.atk { display: flex; justify-content: space-between; align-items: center; gap: 20px; font-size: 23px; padding: 13px 0; border-bottom: 1.5px solid var(--line); color: var(--paper); }
+.atk:last-child { border-bottom: 0; }
+.atk .tag { flex: none; }
+
+/* proof */
+.net h3 { display: flex; align-items: center; gap: 14px; font-size: 32px; }
+.kv { margin-top: 16px; }
+.kv .k { font-family: var(--mono); font-size: 15.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mute); margin-top: 15px; }
+.kv .v { font-family: var(--mono); font-size: 18.5px; color: var(--azure); margin-top: 4px; word-break: break-all; line-height: 1.35; }
+.kv .v.plain { color: var(--paper); }
+.txs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.txl { font-family: var(--mono); font-size: 17px; color: var(--azure); border: 1.5px solid var(--line-strong); border-radius: 10px; padding: 7px 11px; background: var(--ink); }
+.txl span { color: var(--dim); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; margin-top: 24px; }
+.stat { border: 1.5px solid var(--line-strong); border-radius: 18px; padding: 18px 24px; background: var(--panel); }
+.stat .num { font-family: var(--display); font-size: 58px; line-height: 1; }
+.stat .lbl { font-size: 19.5px; color: var(--dim); margin-top: 8px; line-height: 1.35; }
+.cmd { font-family: var(--mono); font-size: 30px; color: var(--stream); }
+
+/* roadmap */
+.road { display: grid; grid-template-columns: 0.9fr 1fr 1fr 1fr 1fr; gap: 22px; margin-top: 48px; }
+.road .card { padding: 30px 28px; }
+.road .card h3 { font-size: 27px; margin-top: 16px; }
+.road .card p { font-size: 21.5px; }
+.road .now { border-color: var(--stream); }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="slide title">
+  <div class="top"><div class="kicker">Cardano DevX Hackathon 2026</div><div class="kicker c-dim">Pitch deck</div></div>
+  <svg class="mark" viewBox="5 4 92 92" fill="none" stroke-width="9" stroke-linecap="round"><path d="M14 10V48A40 40 0 0 0 54 88H90" stroke="#2f5bff"/><path d="M30 10V48A24 24 0 0 0 54 72H78" stroke="#eceae4"/><path d="M46 10V48A8 8 0 0 0 54 56H64" stroke="#eceae4"/></svg>
+  <div class="body">
+    <h1>Leftur</h1>
+    <div class="sub">A secondary market for <em>locked vesting streams</em> on Cardano.</div>
+    <div class="chips">
+      <div class="chip"><span class="dot"></span>Live on Preprod and Mainnet</div>
+      <div class="chip">{{TESTS_TOTAL}} Aiken tests</div>
+      <div class="chip">Fees enforced on-chain</div>
+    </div>
+    <div class="stack">
+      <span>Built with</span>
+      <span class="lg"><img src="{{ASSET:cardano.svg}}" alt="" />Cardano</span>
+      <span class="lg">cardano-init</span>
+      <span class="lg">ContractsLibrary</span>
+      <span class="lg"><img src="{{ASSET:aiken.png}}" alt="" />Aiken</span>
+      <span class="lg"><img src="{{ASSET:meshjs.svg}}" alt="" />MeshJS</span>
+      <span class="lg"><img src="{{ASSET:yaci-devkit.svg}}" alt="" />Yaci DevKit</span>
+    </div>
+  </div>
+  <div class="foot"><span>github.com/mrnetwork0001/Leftur</span><span>01 / 12</span></div>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <div class="top"><div class="brand">{{MARK}}Leftur</div><div class="kicker">The problem</div></div>
+  <div class="body">
+    <h1>Vesting locks value. Getting it out early <em>takes trust.</em></h1>
+    <p class="lead">ADA and Cardano native tokens sit in vesting contracts until they unlock. Until then the holder cannot use them.</p>
+    <div class="grid g3" style="margin-top:44px">
+      <div class="card"><h3>Catalyst grants</h3><p>Funded teams are paid over the life of a proposal.</p></div>
+      <div class="card"><h3>DAO contributor streams</h3><p>Contributors are paid over time, not up front.</p></div>
+      <div class="card"><h3>Team and investor locks</h3><p>Token allocations unlock on a schedule after launch.</p></div>
+    </div>
+    <div class="grid g2" style="margin-top:26px">
+      <div class="card" style="border-color:var(--listed)"><span class="tag c-listed">Choice 1</span><h3 style="margin-top:16px">Wait</h3><p>A contributor who needs working capital today has to wait for the schedule.</p></div>
+      <div class="card" style="border-color:var(--refused)"><span class="tag c-refused">Choice 2</span><h3 style="margin-top:16px">Strike an off-chain OTC deal</h3><p>It depends on trusting the counterparty. No contract enforces the handover.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Leftur · Cardano DevX Hackathon 2026</span><span>02 / 12</span></div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <div class="top"><div class="brand">{{MARK}}Leftur</div><div class="kicker">The product</div></div>
+  <div class="body">
+    <h1>A vesting stream you can sell in <em>one transaction.</em></h1>
+    <div class="flow">
+      <div class="st"><b>Sponsor</b> locks ADA or a token in a vault</div><span class="sep">→</span>
+      <div class="st">A 1-of-1 <b>Position NFT</b> controls it</div><span class="sep">→</span>
+      <div class="st">The holder <b>claims</b> what has vested</div><span class="sep">→</span>
+      <div class="st">or <b>sells the NFT</b> at a discount</div>
+    </div>
+    <div class="dia">
+      <div class="actor" style="grid-row:1 / span 2; grid-column:1"><div class="who">Buyer</div><div class="amt">pays 940 ADA</div><div class="note">and now holds the stream: 1,000 ADA as it vests</div></div>
+      <div class="arrows" style="grid-row:1 / span 2; grid-column:2">
+        <div class="arw r c-azure">940 ADA<small>the ask</small></div>
+        <div class="arw l c-stream">Position NFT<small>to the buyer</small></div>
+      </div>
+      <div class="txbox">
+        <div class="who">leftur_market · Buy</div>
+        <h3>The validator checks</h3>
+        <ul>
+          <li>the seller is paid the ask minus the fee</li>
+          <li>the treasury is paid the fee in full</li>
+          <li>each payment is tagged with this listing</li>
+          <li>the listing has not expired</li>
+        </ul>
+      </div>
+      <div class="arrows" style="grid-row:1; grid-column:4"><div class="arw r c-listed">935.3 ADA<small>ask − fee</small></div></div>
+      <div class="actor" style="grid-row:1; grid-column:5"><div class="who">Seller</div><div class="amt c-listed">935.3 ADA</div><div class="note">liquid today</div></div>
+      <div class="arrows" style="grid-row:2; grid-column:4"><div class="arw r c-azure">4.7 ADA<small>0.5 % fee</small></div></div>
+      <div class="actor" style="grid-row:2; grid-column:5"><div class="who">Treasury</div><div class="amt c-azure">4.7 ADA</div><div class="note">protocol revenue</div></div>
+      <div class="settings">Reference input: the ContractsLibrary <b style="color:var(--paper)">Settings UTxO</b> (fee rate, treasury address, pause flag)</div>
+    </div>
+  </div>
+  <div class="foot"><span>Example: the README's 1,000 ADA stream listed at 940 ADA · fee = 940 × 50 / 10,000</span><span>03 / 12</span></div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <div class="top"><div class="brand">{{MARK}}Leftur</div><div class="kicker">What a buyer gets</div></div>
+  <div class="body">
+    <h1>A fixed return, known <em>before signing.</em></h1>
+    <div class="calc">
+      <div class="card">
+        <span class="tag c-azure">Worked example</span>
+        <table class="rows" style="margin-top:14px">
+          <tr><td>Stream bought (face value)</td><td>1,000 ADA</td></tr>
+          <tr><td>Vests linearly over</td><td>6 months (T = 0.5 yr)</td></tr>
+          <tr><td>Price paid today</td><td>940 ADA</td></tr>
+          <tr><td>Discount = 1 − 940 / 1,000</td><td>6.0 %</td></tr>
+          <tr><td>Gain once fully vested</td><td>60 ADA</td></tr>
+          <tr><td>Average wait for each ADA</td><td>3 months</td></tr>
+        </table>
+        <p class="fine">Nothing has vested yet at the time of sale. Network fees are not included.</p>
+      </div>
+      <div class="card" style="border-color:var(--stream)">
+        <span class="tag c-stream">Implied APY</span>
+        <div class="big c-stream" style="margin-top:14px">28.4 %</div>
+        <div class="formula">
+          price = face × (1 − e<sup>−rT</sup>) / (rT)<br />
+          940 = 1,000 × (1 − e<sup>−0.5r</sup>) / (0.5r)<br />
+          <b>r = 0.2501</b> &nbsp;→&nbsp; <b>APY = e<sup>r</sup> − 1 = 28.4 %</b>
+        </div>
+        <p class="fine" style="color:var(--dim)">The same function, <code>quote()</code> in <code>off-chain/src/pricing.ts</code>, produces the figure the app shows on every listing. The rate is high for a 6 % discount because the ADA comes back continuously, not all at the end.</p>
+      </div>
+    </div>
+    <p class="fine" style="font-size:22px;color:var(--dim)">No slippage: the price is the listed ask. No liquidation: nothing is borrowed. The buyer must claim before the stream's recovery time (by default 90 days after it ends), after which the sponsor can take back anything unclaimed.</p>
+  </div>
+  <div class="foot"><span>Leftur · Cardano DevX Hackathon 2026</span><span>04 / 12</span></div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <div class="top"><div class="brand">{{MARK}}Leftur</div><div class="kicker">What runs today</div></div>
+  <div class="body">
+    <h1>Everything below runs. <em>Most of it in one test command.</em></h1>
+    <div class="grid g4" style="margin-top:40px">
+      <div class="card feat"><span class="tag c-stream">Devnet end to end</span><h3>Streams</h3><p>Lock ADA or a native token, claim what vests, burn the NFT on the final claim.</p></div>
+      <div class="card feat"><span class="tag c-stream">Devnet end to end</span><h3>Market</h3><p>List, cancel, relist and buy. The sale is atomic and pays the fee.</p></div>
+      <div class="card feat"><span class="tag c-stream">Devnet end to end</span><h3>Payroll</h3><p>Many streams in one transaction, one NFT per recipient, one fee payment.</p></div>
+      <div class="card feat"><span class="tag c-stream">Devnet end to end</span><h3>Partial sales</h3><p>Split a position in two. Sell one part and keep the other.</p></div>
+      <div class="card feat"><span class="tag c-stream">Devnet end to end</span><h3>Offers</h3><p>A buyer locks a bid for a Position NFT. The holder accepts atomically, or the bidder withdraws.</p></div>
+      <div class="card feat"><span class="tag c-azure">On the NFT</span><h3>Certificate</h3><p>CIP-25 metadata with a small on-chain picture, so wallets show a vesting certificate.</p></div>
+      <div class="card feat"><span class="tag c-azure">In the app</span><h3>Revenue page</h3><p>Reads the fees the treasury has earned straight from the chain.</p></div>
+      <div class="card feat"><span class="tag c-azure">In the app</span><h3>Attack lab</h3><p>Dry-runs attacks from SECURITY.md against a live listing. Nothing is signed.</p></div>
+    </div>
+    <p class="fine" style="font-size:22px;color:var(--dim)"><b style="color:var(--paper)">Devnet end to end</b> means <code>just test</code> starts a throwaway Yaci DevKit devnet and runs the step with real transactions. The app works with any CIP-30 wallet or a burner wallet generated in the browser, on Blockfrost or Koios.</p>
+  </div>
+  <div class="foot"><span>Leftur · Cardano DevX Hackathon 2026</span><span>05 / 12</span></div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <div class="top"><div class="brand">{{MARK}}Leftur</div><div class="kicker">How Leftur makes money</div></div>
+  <div class="body">
+    <h1>Two fees, <em>enforced by the validators.</em></h1>
+    <div class="grid" style="grid-template-columns:1.12fr 1fr; margin-top:38px; gap:36px">
+      <div>
+        <table class="tbl">
+          <tr><th>Fee</th><th>Rate</th><th>Paid on</th><th>Who pays</th></tr>
+          <tr><td class="t">Trade fee</td><td class="mono" style="color:var(--stream);white-space:nowrap">0.50 %</td><td>Every sale: a bought listing or an accepted offer</td><td>Taken from the price the seller receives</td></tr>
+          <tr><td class="t">Creation fee</td><td class="mono" style="color:var(--stream);white-space:nowrap">0.25 %</td><td>Every new stream, single or in a payroll batch</td><td>The sponsor, on top of the locked amount</td></tr>
+        </table>
+        <ul class="plain" style="margin-top:22px">
+          <li>Rates and the treasury address live in a ContractsLibrary <b>Settings UTxO</b>. A transaction built by hand cannot skip them.</li>
+          <li>The validators reject any rate above <b>10 %</b>, even if the admin key is compromised.</li>
+          <li><b>Customers:</b> Catalyst-funded teams and DAOs paying in streams, token projects with team and investor locks, contributors who want liquidity now, and yield seekers who want a fixed rate.</li>
+        </ul>
+      </div>
+      <div class="illus">
+        <span class="tag">Illustration, not a forecast</span>
+        <table>
+          <tr><td>Assume streams created per year</td><td>10,000,000 ADA</td></tr>
+          <tr><td>Assume share sold once on the market</td><td>20 %</td></tr>
+          <tr><td>Assume average sale price</td><td>90 % of face</td></tr>
+          <tr><td>Creation fees: 10,000,000 × 0.25 %</td><td>25,000 ADA</td></tr>
+          <tr><td>Trade fees: 2,000,000 × 90 % × 0.5 %</td><td>9,000 ADA</td></tr>
+          <tr class="sum"><td>Treasury income per year</td><td>34,000 ADA</td></tr>
+        </table>
+        <p class="fine" style="margin-top:14px">The three assumptions are ours and are not measurements. Income scales in a straight line with stream volume and with secondary turnover. Fees on a native-token stream are paid in that token.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Source: README.md, "How Leftur makes money" · spec/leftur.md, Parameters</span><span>06 / 12</span></div>
+</section>
+
+<!-- 7 -->
+<section class="slide" style="padding-top:132px">
+  <div class="top"><div class="brand">{{MARK}}Leftur</div><div class="kicker">Security</div></div>
+  <div class="body">
+    <h1 style="font-size:66px">Twelve threats, each with a mitigation <em>and named tests.</em></h1>
+    <div class="grid g2" style="margin-top:26px; gap:56px; align-items:start">
+      <table class="tbl sec">
+        <tr><th></th><th>Threat</th><th>On-chain mitigation</th><th class="c">Tests</th></tr>
+        <tr><td class="n">1</td><td class="t">Double satisfaction</td><td>A payment counts only if tagged with the listing's own reference</td><td class="c">3</td></tr>
+        <tr><td class="n">2</td><td class="t">Over-claiming, time tricks</td><td>Vesting is computed at a finite lower time bound</td><td class="c">7</td></tr>
+        <tr><td class="n">3</td><td class="t">Fee bypass</td><td>Settings is authenticated by its NFT; fee paid in full to the treasury</td><td class="c">14</td></tr>
+        <tr><td class="n">4</td><td class="t">Datum tampering</td><td>A partial claim must repeat the exact address and datum</td><td class="c">4</td></tr>
+        <tr><td class="n">5</td><td class="t">Unauthorized cancel</td><td>Cancel needs the seller's signature</td><td class="c">4</td></tr>
+        <tr><td class="n">6</td><td class="t">Claim without the NFT</td><td>An input must hold the NFT named in the datum</td><td class="c">3</td></tr>
+      </table>
+      <table class="tbl sec">
+        <tr><th></th><th>Threat</th><th>On-chain mitigation</th><th class="c">Tests</th></tr>
+        <tr><td class="n">7</td><td class="t">Orphaned or fake NFTs</td><td>Mint needs a spent seed and a fully funded vault; final claim burns</td><td class="c">15</td></tr>
+        <tr><td class="n">8</td><td class="t">Expiry, pause, early recovery</td><td>Expiry is checked on the whole validity range; pause never blocks claims</td><td class="c">9</td></tr>
+        <tr><td class="n">9</td><td class="t">Sale by the treasury</td><td>When the seller is the treasury, the whole ask is required</td><td class="c">2</td></tr>
+        <tr><td class="n">10</td><td class="t">Payroll batch</td><td>The treasury must receive the sum of every stream's fee</td><td class="c">12</td></tr>
+        <tr><td class="n">11</td><td class="t">Splitting a position</td><td>Parts add up exactly and share locked funds in proportion</td><td class="c">16</td></tr>
+        <tr><td class="n">12</td><td class="t">Offers</td><td>NFT delivery and fee are both tagged with the offer's reference</td><td class="c">17</td></tr>
+      </table>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="num c-stream">{{TESTS_TOTAL}}</div><div class="lbl">Aiken tests in <code>just test</code></div></div>
+      <div class="stat"><div class="num">{{TESTS_UNIT}} + {{TESTS_PROP}}</div><div class="lbl">unit tests + property tests (100 random cases each)</div></div>
+      <div class="stat"><div class="num">106</div><div class="lbl">of them listed by name, per threat, in SECURITY.md</div></div>
+      <div class="stat"><div class="num c-azure">10 %</div><div class="lbl">fee cap the admin cannot exceed; pause cannot freeze funds</div></div>
+    </div>
+  </div>
+  <div class="foot"><span>Source: SECURITY.md · tests in on-chain/validators/*.ak</span><span>07 / 12</span></div>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <div class="top"><div class="brand">{{MARK}}Leftur</div><div class="kicker">Security · Attack lab</div></div>
+  <div class="body">
+    <h1>The app attacks its own contracts. <em>It found a real bug.</em></h1>
+    <div class="grid" style="grid-template-columns:1fr 1.05fr; margin-top:40px; gap:34px">
+      <div class="card">
+        <span class="tag c-azure">Attack lab, in the app</span>
+        <p style="margin-top:14px;margin-bottom:8px">Builds each attack against a live listing and dry-runs it. Nothing is signed or submitted.</p>
+        <div class="atk"><span>The honest buy (control)</span><span class="tag c-stream">Valid</span></div>
+        <div class="atk"><span>Short the fee by 1 lovelace</span><span class="tag c-refused">Refused</span></div>
+        <div class="atk"><span>Pay the fee to yourself</span><span class="tag c-refused">Refused</span></div>
+        <div class="atk"><span>Leave the Settings UTxO out</span><span class="tag c-refused">Refused</span></div>
+        <div class="atk"><span>Underpay the seller</span><span class="tag c-refused">Refused</span></div>
+        <div class="atk"><span>Cancel someone else's listing</span><span class="tag c-refused">Refused</span></div>
+        <div class="atk"><span>Claim without the Position NFT</span><span class="tag c-refused">Refused</span></div>
+      </div>
+      <div class="card" style="border-color:var(--listed)">
+        <span class="tag c-listed">Found during development · SECURITY.md threat 9</span>
+        <h3 style="margin-top:18px;font-size:34px">A listing sold by the treasury itself</h3>
+        <p><b>What happened.</b> On a listing whose seller was the treasury address, the lab's fee-short-by-1-lovelace dry-run was accepted.</p>
+        <p><b>Why.</b> The seller's payment and the fee were owed at one address. The market counted the same tagged outputs once for each, so a buyer could pay the ask minus the fee in total.</p>
+        <p><b>Fix.</b> When the seller is the treasury, the market requires the whole ask at that address. Two tests cover it, and the validator was redeployed.</p>
+        <p class="mono" style="font-size:18.5px;color:var(--azure);line-height:1.6;margin-top:18px">market_buy_from_treasury_seller_skipping_fee_fails<br />market_buy_from_treasury_seller_paying_in_full</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Source: off-chain/src/attacks.ts · frontend/src/pages/AttackLab.tsx · SECURITY.md threat 9</span><span>08 / 12</span></div>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <div class="top"><div class="brand">{{MARK}}Leftur</div><div class="kicker">Required tools</div></div>
+  <div class="body">
+    <h1>Built on the required tools, <em>composed, not forked.</em></h1>
+    <div class="grid g2" style="margin-top:40px; gap:34px">
+      <div class="card">
+        <span class="tag c-azure">cardano-init</span>
+        <h3 style="margin-top:16px">The first commit is the generated scaffold</h3>
+        <p class="mono" style="font-size:20px;color:var(--stream)">{{FIRST_COMMIT}} · {{FIRST_COMMIT_SUBJECT}}</p>
+        <ul class="plain" style="margin-top:8px">
+          <li>Stack as generated: <b>Aiken</b> on-chain, <b>MeshJS</b> off-chain, <b>Yaci DevKit</b> devnet.</li>
+          <li>The blueprint seam is kept: off-chain code reads <code>blueprint/plutus.json</code>, never the Aiken source.</li>
+          <li>The <code>.env</code> seam is kept: the devnet writes its connection details, consumers fall back when blank.</li>
+          <li>Top level is still <code>just build</code>, <code>just test</code>, <code>just clean</code>. Each component builds on its own.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <span class="tag c-azure">ContractsLibrary</span>
+        <h3 style="margin-top:16px">Two modules, called unmodified</h3>
+        <p class="mono" style="font-size:20px;color:var(--stream)">contracts-library-aiken v0.1.0 · @contracts-library/meshjs 0.2.0</p>
+        <ul class="plain" style="margin-top:8px">
+          <li><b>vesting/linear</b> does all unlock arithmetic: the vault calls <code>linear.validate_claim</code> and <code>linear.validate_cancel</code>.</li>
+          <li>How it composes: the stream's beneficiary is the vault's own script hash. The vault checks for the Position NFT, then hands the claim to the library.</li>
+          <li><b>settings</b> holds the pause flag, treasury and fee rates. All three validators read it through <code>get_settings_datum</code>, authenticated by the Settings NFT.</li>
+          <li>Rate changes use the library's propose and apply flow.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="fine" style="font-size:22px;color:var(--dim)">FEEDBACK.md records what worked and what cost us time in cardano-init, ContractsLibrary, Aiken, MeshJS and Yaci DevKit, with a suggestion for each item.</p>
+  </div>
+  <div class="foot"><span>Source: git log · AGENTS.md · on-chain/lib/leftur/vault.ak, protocol.ak · on-chain/aiken.toml</span><span>09 / 12</span></div>
+</section>
+
+<!-- 10 -->
+<section class="slide" style="padding-top:128px">
+  <div class="top"><div class="brand">{{MARK}}Leftur</div><div class="kicker">Proof</div></div>
+  <div class="body">
+    <h1 style="font-size:64px">Deployed and exercised on <em>Preprod and Mainnet.</em></h1>
+    <div class="grid g2" style="margin-top:22px; gap:26px">
+      <div class="card net" style="padding:24px 30px">
+        <h3><span class="dot"></span>Preprod</h3>
+        <div class="kv">
+          <div class="k">Vault address (leftur_vault)</div><a class="v" style="display:block" href="https://preprod.cardanoscan.io/address/{{PREPROD_VAULT}}">{{PREPROD_VAULT}}</a>
+          <div class="k">Market address (leftur_market)</div><a class="v" style="display:block" href="https://preprod.cardanoscan.io/address/{{PREPROD_MARKET}}">{{PREPROD_MARKET}}</a>
+          <div class="k">Settings address (ContractsLibrary)</div><a class="v" style="display:block" href="https://preprod.cardanoscan.io/address/{{PREPROD_SETTINGS}}">{{PREPROD_SETTINGS}}</a>
+          <div class="k">Position NFT policy ID</div><div class="v plain">{{PREPROD_VAULT_HASH}}</div>
+          <div class="k">Lifecycle transactions on Cardanoscan</div>
+          <div class="txs">
+            <a class="txl" href="https://preprod.cardanoscan.io/transaction/{{PREPROD_TX_CREATE}}"><span>create</span> {{PREPROD_TX_CREATE_SHORT}}</a>
+            <a class="txl" href="https://preprod.cardanoscan.io/transaction/{{PREPROD_TX_CLAIM_PARTIAL}}"><span>claim</span> {{PREPROD_TX_CLAIM_PARTIAL_SHORT}}</a>
+            <a class="txl" href="https://preprod.cardanoscan.io/transaction/{{PREPROD_TX_BUY}}"><span>buy + fee</span> {{PREPROD_TX_BUY_SHORT}}</a>
+            <a class="txl" href="https://preprod.cardanoscan.io/transaction/{{PREPROD_TX_CLAIM_FINAL}}"><span>final claim, burn</span> {{PREPROD_TX_CLAIM_FINAL_SHORT}}</a>
+          </div>
+        </div>
+      </div>
+      <div class="card net" style="padding:24px 30px">
+        <h3><span class="dot" style="background:var(--cobalt)"></span>Mainnet</h3>
+        <div class="kv">
+          <div class="k">Vault address (leftur_vault)</div><a class="v" style="display:block" href="https://cardanoscan.io/address/{{MAINNET_VAULT}}">{{MAINNET_VAULT}}</a>
+          <div class="k">Market address (leftur_market)</div><a class="v" style="display:block" href="https://cardanoscan.io/address/{{MAINNET_MARKET}}">{{MAINNET_MARKET}}</a>
+          <div class="k">Settings address (ContractsLibrary)</div><a class="v" style="display:block" href="https://cardanoscan.io/address/{{MAINNET_SETTINGS}}">{{MAINNET_SETTINGS}}</a>
+          <div class="k">Position NFT policy ID</div><div class="v plain">{{MAINNET_VAULT_HASH}}</div>
+          <div class="k">Lifecycle transactions on Cardanoscan</div>
+          <div class="txs">
+            <a class="txl" href="https://cardanoscan.io/transaction/{{MAINNET_TX_CREATE}}"><span>create</span> {{MAINNET_TX_CREATE_SHORT}}</a>
+            <a class="txl" href="https://cardanoscan.io/transaction/{{MAINNET_TX_CLAIM_PARTIAL}}"><span>claim</span> {{MAINNET_TX_CLAIM_PARTIAL_SHORT}}</a>
+            <a class="txl" href="https://cardanoscan.io/transaction/{{MAINNET_TX_BUY}}"><span>buy + fee</span> {{MAINNET_TX_BUY_SHORT}}</a>
+            <a class="txl" href="https://cardanoscan.io/transaction/{{MAINNET_TX_CLAIM_FINAL}}"><span>final claim, burn</span> {{MAINNET_TX_CLAIM_FINAL_SHORT}}</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="stats" style="grid-template-columns:0.8fr 1.15fr 1.25fr; margin-top:20px">
+      <div class="stat"><div class="num c-stream">{{TESTS_TOTAL}}</div><div class="lbl">Aiken tests: {{TESTS_UNIT}} unit, {{TESTS_PROP}} property</div></div>
+      <div class="stat"><div class="cmd" style="margin-top:8px">just test</div><div class="lbl" style="margin-top:14px">Aiken tests, SDK unit tests and a full lifecycle on a throwaway Yaci DevKit devnet. Also runs in GitHub Actions.</div></div>
+      <div class="stat"><div class="cmd" style="margin-top:8px">just frontend</div><div class="lbl" style="margin-top:14px">One command builds and serves the app on Preprod at localhost:5173. Paste a Blockfrost or Koios key, or set it in <code>frontend/.env</code>.</div></div>
+    </div>
+  </div>
+  <div class="foot"><span>Source: deployments/preprod.json · deployments/mainnet.json · the addresses and transaction hashes above are links</span><span>10 / 12</span></div>
+</section>
+
+<!-- 11 -->
+<section class="slide">
+  <div class="top"><div class="brand">{{MARK}}Leftur</div><div class="kicker">Roadmap</div></div>
+  <div class="body">
+    <h1>From hackathon software <em>to production.</em></h1>
+    <div class="road">
+      <div class="card now"><span class="tag c-stream">Today</span><h3>Hackathon software</h3><p>Live on Preprod and Mainnet, built on the ContractsLibrary beta. Use small amounts.</p></div>
+      <div class="card"><span class="tag c-azure">Next · 1</span><h3>Reference scripts</h3><p>Scripts travel in every transaction today, so a payroll batch hits the 16 KB transaction size well before the validator's limit of 40 streams. Reference scripts shrink each transaction.</p></div>
+      <div class="card"><span class="tag c-azure">Next · 2</span><h3>Independent audit</h3><p>An external review of the three validators and of how they call the library, before real volume.</p></div>
+      <div class="card"><span class="tag c-azure">Next · 3</span><h3>Multi-asset bundles in the app</h3><p>The validators already accept a stream holding several assets. The app and CLI create single-asset streams today.</p></div>
+      <div class="card"><span class="tag c-azure">Next · 4</span><h3>Auctions</h3><p>Today a sale is a fixed ask or an accepted offer. An auction lets several buyers compete on the discount.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Source: README.md, "Status and limits"</span><span>11 / 12</span></div>
+</section>
+
+<!-- 12 -->
+<section class="slide title">
+  <div class="top"><div class="brand">{{MARK}}Leftur</div><div class="kicker">Team and contact</div></div>
+  <svg class="mark" style="width:420px;height:420px;top:230px;right:120px" viewBox="5 4 92 92" fill="none" stroke-width="9" stroke-linecap="round"><path d="M14 10V48A40 40 0 0 0 54 88H90" stroke="#2f5bff"/><path d="M30 10V48A24 24 0 0 0 54 72H78" stroke="#eceae4"/><path d="M46 10V48A8 8 0 0 0 54 56H64" stroke="#eceae4"/></svg>
+  <div class="body">
+    <div class="kicker" style="margin-bottom:18px">Team</div>
+    <h1 style="font-size:120px;letter-spacing:-0.035em;line-height:1.02">{{TEAM}}</h1>
+    <p class="lead" style="margin-top:20px">Smart contracts, SDK and frontend.</p>
+    <div class="kv" style="margin-top:44px">
+      <div class="k" style="font-size:17px">Repository</div>
+      <a class="v" style="display:block;font-size:40px;margin-top:8px" href="https://github.com/mrnetwork0001/Leftur">github.com/mrnetwork0001/Leftur</a>
+    </div>
+    <div class="grid g4" style="margin-top:48px; max-width:1500px">
+      <div class="card feat"><h3 class="mono" style="font-size:23px;color:var(--stream)">README.md</h3><p>Overview, addresses, run commands</p></div>
+      <div class="card feat"><h3 class="mono" style="font-size:23px;color:var(--stream)">DEMO.md</h3><p>The whole lifecycle in about five minutes</p></div>
+      <div class="card feat"><h3 class="mono" style="font-size:23px;color:var(--stream)">SECURITY.md</h3><p>Threats, mitigations and their tests</p></div>
+      <div class="card feat"><h3 class="mono" style="font-size:23px;color:var(--stream)">spec/leftur.md</h3><p>Validators, datums, transactions, invariants</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Leftur · Cardano DevX Hackathon 2026</span><span>12 / 12</span></div>
+</section>
+
+</body>
+</html>
