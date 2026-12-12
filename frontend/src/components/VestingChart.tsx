@@ -11,6 +11,7 @@ const DAY = 86_400_000;
 
 function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = useRef<T | null>(null);
+  // The first render uses 600; the svg carries max-w-full so a narrower column is not stretched by it.
   const [w, setW] = useState(600);
   useEffect(() => {
     const el = ref.current;
@@ -81,7 +82,7 @@ export function VestingChart({
         width={W}
         height={H}
         viewBox={`0 0 ${W} ${H}`}
-        className="block touch-none"
+        className="block max-w-full touch-none"
         role="img"
         aria-label="Vesting schedule"
         onPointerMove={(e) => setHover(e.clientX - e.currentTarget.getBoundingClientRect().left)}
