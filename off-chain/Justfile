@@ -1,5 +1,6 @@
-# Off-chain component (MeshJS + contracts-library, beta) — GiftCard gated by
-# the Settings protocol's pause flag
+# Off-chain component (MeshJS + contracts-library) — the Leftur SDK and CLI:
+# create, claim, list, buy and cancel transactions for vesting-stream
+# positions, with fees read from the contracts-library Settings UTxO.
 # Part of leftur
 #
 # @meshsdk/core is pinned exactly in package.json, within the Mesh 2 peer
@@ -26,35 +27,55 @@ build: _install
 test: _install
     @npm run --silent test
 
-# Status: the loaded blueprint, env readiness and the current Settings value.
+# Status: the loaded blueprint, env readiness, the deployment and Settings.
 dev: _install
     npm run start
 
-# Launch the Settings instance (pause_protocol = false), owned by your wallet's
-# key, and save it to settings.json. Gift cards are bound to it. <delay> is the
-# minimum ms between proposing a change and applying it.
-settings-init delay="0": _install
-    npx tsx src/cli.ts settings-init {{delay}}
+# Launch the Settings instance (Leftur params: 0.5% trade fee, 0.25% create
+# fee, fees to [treasury] or your wallet), owned by your wallet's key, and
+# record the scripts in ../deployments/<network>.json.
+settings-init treasury="": _install
+    npx tsx src/cli.ts settings-init {{treasury}}
 
-# Pause the protocol: propose pause_protocol = true, then apply it.
+# Pause or unpause new streams and trades (claims, cancels and recovery stay open).
 pause: _install
-    npx tsx src/cli.ts pause
+    npx tsx src/cli.ts set-paused true
 
-# Unpause the protocol: propose pause_protocol = false, then apply it.
 unpause: _install
-    npx tsx src/cli.ts unpause
+    npx tsx src/cli.ts set-paused false
 
-# Create a gift card: mint a token and lock <lovelace> at the script address.
-# Submits to the local devnet if one is running (INDEXER_URL in ../.env), else
-# to Demeter (needs DEMETER_API_KEY). Needs MNEMONIC either way — see
-# .env.example.
-create token lovelace: _install
-    npx tsx src/cli.ts create {{token}} {{lovelace}}
+# Lock <ada> in a vesting stream that vests linearly over <minutes>, and mint
+# its Position NFT to [recipient] (default: your wallet).
+create ada minutes recipient="": _install
+    npx tsx src/cli.ts create {{ada}} {{minutes}} {{recipient}}
 
-# Redeem the gift card produced by the create transaction <txhash>. Fails while
-# the protocol is paused.
-redeem txhash: _install
-    npx tsx src/cli.ts redeem {{txhash}}
+# Claim everything vested so far on the stream for Position NFT <position>.
+claim position: _install
+    npx tsx src/cli.ts claim {{position}}
+
+# List Position NFT <position> for <ada>, optionally expiring after [hours].
+list position ada hours="": _install
+    npx tsx src/cli.ts list {{position}} {{ada}} {{hours}}
+
+# Buy, or (as the seller) cancel, the listing created by transaction <txhash>.
+buy txhash: _install
+    npx tsx src/cli.ts buy {{txhash}}
+
+cancel txhash: _install
+    npx tsx src/cli.ts cancel {{txhash}}
+
+# Every open stream and listing.
+streams: _install
+    npx tsx src/cli.ts streams
+
+listings: _install
+    npx tsx src/cli.ts listings
+
+# Full lifecycle on the configured network (settings, create, partial claim,
+# list, cancel, relist, buy, final claim) over a [minutes]-long stream, with
+# every tx hash recorded in ../deployments/<network>.json.
+smoke minutes="12": _install
+    npx tsx src/cli.ts smoke {{minutes}}
 
 clean:
     @rm -rf node_modules dist
