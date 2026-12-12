@@ -199,7 +199,7 @@ export function Landing() {
       </div>
 
       {/* 01 Problem */}
-      <Section>
+      <Section id="problem">
         <div className="grid gap-12 lg:grid-cols-[1fr_1fr]">
           <SectionHead index="01" label="The problem" title="A vesting stream cannot be sold." accent="Until now.">
             Grants, contributor pay and team tokens sit in vesting contracts, illiquid until they unlock. The only way to
@@ -259,7 +259,7 @@ export function Landing() {
       </Section>
 
       {/* 03 States */}
-      <Section className="!pt-0">
+      <Section id="rules" className="!pt-0">
         <SectionHead index="03" label="Rules" title="Three states decide" accent="who can do what.">
           A Position NFT is always in exactly one place: in a wallet, at the market, or burned.
         </SectionHead>
@@ -304,7 +304,7 @@ export function Landing() {
       </Section>
 
       {/* 04 Yield */}
-      <Section className="!pt-0">
+      <Section id="pricing" className="!pt-0">
         <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
           <SectionHead index="04" label="Pricing" title="The discount is the yield." accent="Fixed on day one.">
             Every listing on the exchange shows its discount to face value and the APY it implies, computed from the same
@@ -377,7 +377,7 @@ export function Landing() {
       </Section>
 
       {/* 07 Built on */}
-      <Section className="!pt-0">
+      <Section id="stack" className="!pt-0">
         <SectionHead index="07" label="Built on" title="The library does the maths." accent="We add the market.">
           Leftur calls IOG's contracts-library unmodified for every unlock calculation, and keeps its own code to the
           Position NFT and the market.
@@ -407,7 +407,7 @@ export function Landing() {
       </Section>
 
       {/* 08 Today */}
-      <Section className="!pt-0">
+      <Section id="status" className="!pt-0">
         <SectionHead index="08" label="Status" title="What runs today," accent="and what does not yet." />
         <div className="mt-12 grid gap-3 md:grid-cols-2">
           <Glass className="p-6">
