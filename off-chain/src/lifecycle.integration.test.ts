@@ -11,7 +11,8 @@ import { resolveNetwork } from "./node.js";
 // End-to-end test of the whole Leftur lifecycle on a local Yaci DevKit devnet:
 //
 //   Settings → create stream → partial claim → list → cancel → relist
-//   → buy (0.5% fee to treasury) → final claim & burn
+//   → buy (0.5% fee to treasury) → batch create → split → offer & accept
+//   → offer & withdraw → final claims & burns
 //
 // Runs only when a devnet is up (INDEXER_URL, set by the devnet's `just test`)
 // and the blueprint is bundled; otherwise it skips so `just test` stays green.
@@ -56,6 +57,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
     for (const step of [
       "settings", "create", "claim-partial", "list", "cancel", "relist", "buy", "claim-final",
+      "batch-create", "split", "offer", "offer-accept", "offer-2", "offer-withdraw",
+      "claim-batch", "claim-part-1", "claim-part-2",
       "return-contributor", "return-buyer",
     ]) {
       expect(r.txs[step], step).toMatch(/^[0-9a-f]{64}$/);
@@ -71,6 +74,18 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     expect(await r.leftur.findStream(r.position)).toBeUndefined();
     const operatorUtxos = await provider.fetchAddressUTxOs(address);
     expect(operatorUtxos.some((u) => u.output.amount.some((a) => a.unit.endsWith(r.position)))).toBe(false);
+
+    // The accepted offer paid its fee to the treasury, tagged with the offer.
+    const acceptOutputs = await provider.fetchUTxOs(r.txs["offer-accept"]!);
+    const offerFeeOut = acceptOutputs.find((u) => u.output.address === r.treasury && u.output.plutusData);
+    expect(offerFeeOut, "treasury fee output of the accepted offer").toBeDefined();
+    expect(BigInt(offerFeeOut!.output.amount.find((a) => a.unit === "lovelace")!.quantity)).toBeGreaterThanOrEqual(r.offerFee);
+
+    // Every batch and split stream is closed too, and nothing is left on offer.
+    for (const position of [...r.batch, ...r.parts]) {
+      expect(await r.leftur.findStream(position), position).toBeUndefined();
+    }
+    expect(await r.leftur.fetchOffers()).toHaveLength(0);
 
     // Everything the helper wallets held went back to the operator.
     expect(await provider.fetchAddressUTxOs(r.contributor)).toHaveLength(0);

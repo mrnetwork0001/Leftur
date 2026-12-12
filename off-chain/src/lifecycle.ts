@@ -9,7 +9,8 @@ import { chainTime, launchSettings, ProtocolSettings, type SettingsDeployment } 
 //
 //   settings → fund wallets → create stream (NFT to contributor)
 //   → partial claim → list → cancel → list again → buy (fee to treasury)
-//   → final claim & burn
+//   → batch create (payroll) → split → offer & accept → offer & withdraw
+//   → final claims & burns
 //
 // Three roles: the operator (deploys Settings, receives fees, opens the
 // stream for a contributor), the contributor (claims, then sells), and the
@@ -24,6 +25,15 @@ export type LifecycleOptions = {
   settings?: SettingsDeployment;
   /** Stream size in lovelace. */
   streamLovelace: bigint;
+  /**
+   * Size of each of the two streams opened by the batch step (default: half
+   * of `streamLovelace`). One of them is then split and bid on.
+   */
+  batchLovelace?: bigint;
+  /** Size of the two offers (default: 40% of a split half, at least 3 ADA). */
+  offerLovelace?: bigint;
+  /** Skip the batch, split and offer steps. */
+  coreOnly?: boolean;
   /** Stream duration (ms). Short on a devnet, longer on Preprod. */
   durationMs: number;
   /** How much ADA to send each of the contributor and buyer wallets. */
@@ -49,6 +59,10 @@ export type LifecycleResult = {
   buyer: string;
   fee: bigint;
   position: string;
+  /** Position names opened by the batch, the two halves of the split, and the accepted offer's fee. */
+  batch: string[];
+  parts: string[];
+  offerFee: bigint;
 };
 
 export const DEFAULT_PARAMS = (treasury: string): LefturParams => ({
@@ -197,6 +211,57 @@ export async function runLifecycle(o: LifecycleOptions): Promise<LifecycleResult
   log(`  buying for ${Number(ask) / 1e6} ADA, protocol fee ${Number(bought.fee) / 1e6} ADA`);
   await submit("buy", bought.built, buyer);
 
+  // 6b. Payroll, partial sale and bids, while the first stream keeps vesting.
+  let batch: string[] = [];
+  let parts: string[] = [];
+  let offerFee = 0n;
+  let lastEnd = end;
+  if (!o.coreOnly) {
+    const each = o.batchLovelace ?? o.streamLovelace / 2n;
+    const batchStart = await chainTime(o.provider);
+    lastEnd = Math.max(end, batchStart + Math.floor(o.durationMs / 2));
+    const schedule = { unit: "lovelace", amount: each, start: batchStart, end: lastEnd, recovery: lastEnd + 60 * 60_000 };
+    log(`Opening two ${Number(each) / 1e6} ADA streams in one transaction ...`);
+    const opened = await operator.createStreams([
+      { ...schedule, recipient: contributor },
+      { ...schedule, recipient: buyer },
+    ]);
+    await submit("batch-create", opened.built, buyer);
+    batch = opened.positions;
+
+    // The contributor splits their stream in two halves.
+    const whole = await seller.findStream(batch[0]!);
+    if (!whole) throw new Error("Batch stream not found");
+    const halves = await seller.split(whole, each / 2n);
+    await submit("split", halves.built, contributor);
+    parts = halves.positions;
+
+    // The buyer bids on the first half; the contributor accepts.
+    const bid = o.offerLovelace ?? (each / 5n > 3_000_000n ? each / 5n : 3_000_000n);
+    await submit("offer", await taker.makeOffer({ position: parts[0]!, offerUnit: "lovelace", offerAmount: bid }), buyer);
+    const offer = await seller.offerFromTx(txs.offer!);
+    if (!offer) throw new Error("Offer not found");
+    const accepted = await seller.acceptOffer(offer, await chainTime(o.provider));
+    offerFee = accepted.fee;
+    log(`  accepting a ${Number(bid) / 1e6} ADA offer, protocol fee ${Number(offerFee) / 1e6} ADA`);
+    await submit("offer-accept", accepted.built, buyer);
+
+    // A second bid, on the other half, is withdrawn by the bidder.
+    await submit(
+      "offer-2",
+      await taker.makeOffer({
+        position: parts[1]!,
+        offerUnit: "lovelace",
+        offerAmount: bid,
+        expiry: (await chainTime(o.provider)) + 24 * 60 * 60_000,
+      }),
+      buyer,
+    );
+    const second = await taker.offerFromTx(txs["offer-2"]!);
+    if (!second) throw new Error("Second offer not found");
+    await submit("offer-withdraw", await taker.withdrawOffer(second), buyer);
+  }
+
   // 7. After the end date, the buyer claims the rest and burns the NFT.
   await waitUntil(o.provider, end + 1_000);
   stream = await taker.findStream(created.position);
@@ -205,6 +270,22 @@ export async function runLifecycle(o: LifecycleOptions): Promise<LifecycleResult
   if (!final.final) throw new Error("Expected the final claim");
   log(`  claiming ${Number(final.claimed.lovelace) / 1e6} ADA (final, burns the Position NFT)`);
   await submit("claim-final", final.built, buyer);
+
+  // 7b. Close the batch and split streams the same way.
+  if (!o.coreOnly) {
+    await waitUntil(o.provider, lastEnd + 1_000);
+    for (const [step, who, address, position] of [
+      ["claim-batch", taker, buyer, batch[1]!],
+      ["claim-part-1", taker, buyer, parts[0]!],
+      ["claim-part-2", seller, contributor, parts[1]!],
+    ] as const) {
+      const left = await who.findStream(position);
+      if (!left) throw new Error(`Stream not found before ${step}`);
+      const closing = await who.claim(left, await chainTime(o.provider));
+      if (!closing.final) throw new Error(`Expected ${step} to be final`);
+      await submit(step, closing.built, address);
+    }
+  }
 
   // 8. Optionally hand back what the two helper wallets still hold.
   if (o.returnFunds) {
@@ -227,6 +308,9 @@ export async function runLifecycle(o: LifecycleOptions): Promise<LifecycleResult
     buyer,
     fee: bought.fee,
     position: created.position,
+    batch,
+    parts,
+    offerFee,
   };
 }
 
