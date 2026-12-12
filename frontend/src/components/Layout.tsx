@@ -25,7 +25,7 @@ export function Layout() {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-ink/75 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-page items-center gap-4 px-5">
+        <div className="mx-auto flex h-16 max-w-header items-center gap-4 px-5">
           <Link to="/" aria-label="Leftur home">
             <Logo />
           </Link>

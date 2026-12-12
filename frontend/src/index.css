@@ -5,6 +5,8 @@
 @theme {
   /* Page width: half the side margin a 72rem container would leave. */
   --container-page: calc(50vw + 36rem);
+  /* Header bar: half the page's side margin again. */
+  --container-header: calc(75vw + 18rem);
 
   --font-display: "Instrument Serif", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
