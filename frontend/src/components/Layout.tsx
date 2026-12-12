@@ -98,7 +98,7 @@ export function Layout() {
                     </NavLink>
                   ))}
             </nav>
-            {isLanding || isDocs ? (
+            {isLanding ? null : isDocs ? (
               <div className="hidden md:block">
                 <Button to="/exchange" size="sm">
                   Launch app
