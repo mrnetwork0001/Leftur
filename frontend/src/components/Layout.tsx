@@ -5,6 +5,7 @@ import { StackLogos } from "./StackLogos";
 import { WalletButton } from "./WalletButton";
 import { config, FAUCET_URL } from "../lib/config";
 import { NetworkSwitch } from "./NetworkSwitch";
+import { AppTabBar, LandingDrawer, MobileMark, pageTitle } from "./MobileNav";
 
 const appLinks = [
   { to: "/exchange", label: "Exchange" },
@@ -64,11 +65,32 @@ export function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-ink/75 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-header items-center gap-4 px-5">
-          <Link to="/" aria-label="Leftur home">
+      <header
+        className="sticky top-0 z-30 border-b border-white/[0.06] bg-ink/75 backdrop-blur-xl"
+        style={{ paddingTop: "env(safe-area-inset-top)" }}
+      >
+        <div className="relative mx-auto flex h-14 max-w-header items-center gap-4 px-3 md:h-16 md:px-5">
+          {isLanding && (
+            <button
+              className="grid h-11 w-11 place-items-center rounded-full text-mute hover:text-paper md:hidden"
+              onClick={() => setOpen(true)}
+              aria-label="Open menu"
+              aria-expanded={open}
+            >
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M4 7h16M4 12h16M4 17h10" strokeLinecap="round" />
+              </svg>
+            </button>
+          )}
+          <Link to="/" aria-label="Leftur home" className={isLanding ? "" : "hidden md:block"}>
             <Logo />
           </Link>
+          {!isLanding && <MobileMark />}
+          {!isLanding && (
+            <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 font-mono text-[11px] uppercase tracking-[0.14em] text-paper md:hidden">
+              {pageTitle(pathname)}
+            </span>
+          )}
           <div className="ml-auto flex items-center gap-3">
             <nav className="hidden items-center gap-1 md:flex">
               {isLanding
@@ -89,64 +111,29 @@ export function Layout() {
                   ))}
             </nav>
             {isLanding || isDocs ? (
-              <Button to="/exchange" size="sm" className="hidden sm:inline-flex">
-                Launch app
-              </Button>
+              <div className={isLanding ? "" : "hidden md:block"}>
+                <Button to="/exchange" size="sm">
+                  Launch app
+                </Button>
+              </div>
             ) : (
               <>
-                <NetworkSwitch />
+                <div className="hidden md:block">
+                  <NetworkSwitch />
+                </div>
                 <WalletButton />
               </>
             )}
-            <button
-              className="rounded-full p-2 text-mute hover:text-paper md:hidden"
-              onClick={() => setOpen((o) => !o)}
-              aria-label="Toggle menu"
-              aria-expanded={open}
-            >
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d={open ? "M6 6l12 12M18 6L6 18" : "M4 7h16M4 12h16M4 17h16"} strokeLinecap="round" />
-              </svg>
-            </button>
           </div>
         </div>
-        {open && (
-          <nav className="border-t border-white/[0.06] px-5 py-3 md:hidden">
-            {isLanding ? (
-              <>
-                {landingLinks.map((l) => (
-                  <a
-                    key={l.id}
-                    href={`#${l.id}`}
-                    onClick={() => setOpen(false)}
-                    className="block py-2.5 text-[15px] text-dim hover:text-paper"
-                  >
-                    {l.label}
-                  </a>
-                ))}
-                <NavLink to="/docs" className="block py-2.5 text-[15px] text-dim hover:text-paper">
-                  Docs
-                </NavLink>
-                <Button to="/exchange" className="mt-3 w-full">
-                  Launch app
-                </Button>
-              </>
-            ) : (
-              appLinks.map((l) => (
-                <NavLink key={l.to} to={l.to} className="block py-2.5 text-[15px] text-dim hover:text-paper">
-                  {l.label}
-                </NavLink>
-              ))
-            )}
-          </nav>
-        )}
       </header>
+      {isLanding && <LandingDrawer open={open} onClose={() => setOpen(false)} links={landingLinks} />}
 
-      <main className="flex-1">
+      <main className={`flex-1 ${isLanding ? "" : "pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-0"}`}>
         <Outlet />
       </main>
 
-      <footer className="mt-24 border-t border-white/[0.06]">
+      <footer className={`mt-24 border-t border-white/[0.06] ${isLanding ? "" : "hidden md:block"}`}>
         <div className="mx-auto grid max-w-page gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
             <Logo />
@@ -199,6 +186,7 @@ export function Layout() {
           </div>
         </div>
       </footer>
+      {!isLanding && <AppTabBar />}
     </div>
   );
 }
