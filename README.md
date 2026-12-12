@@ -117,26 +117,46 @@ Source: [`deployments/preprod.json`](deployments/preprod.json).
 
 | Item | Value |
 |------|-------|
-| Position NFT policy ID (= vault script hash) | `ea029bca0ecd4cf9750f0bb83c8f0af0049d7018a2a97a071f55e580` |
-| Vault script address (`leftur_vault`) | [`addr_test1wr4q9x72pmx5e7t4pu9ms0y0ptcqf8tsrz32j7s8ra27tqq8fsgkj`](https://preprod.cardanoscan.io/address/addr_test1wr4q9x72pmx5e7t4pu9ms0y0ptcqf8tsrz32j7s8ra27tqq8fsgkj) |
-| Market script hash (`leftur_market`) | `3e1e71a94418dc8bc194776ca10551d796508f6bb0386a7c306864d4` |
-| Market script address | [`addr_test1wqlpuudfgsvdez7pj3mkegg928tev5y0dwcrs6nuxp5xf4qvhkcma`](https://preprod.cardanoscan.io/address/addr_test1wqlpuudfgsvdez7pj3mkegg928tev5y0dwcrs6nuxp5xf4qvhkcma) |
+| Position NFT policy ID (= vault script hash) | `b5f28f3ecd9f65ed3efe3749c2c1dab936bd7c6afd7c61793d743240` |
+| Vault script address (`leftur_vault`) | [`addr_test1wz6l9re7ek0ktmf7lcm5nskpm2und0tudt7hccte846rysqtqp0c4`](https://preprod.cardanoscan.io/address/addr_test1wz6l9re7ek0ktmf7lcm5nskpm2und0tudt7hccte846rysqtqp0c4) |
+| Market script hash (`leftur_market`) | `ea1b2fa4aa76461a0e4a74d4699a83692530b23df07ca5572afbfad1` |
+| Market script address | [`addr_test1wr4pktay4fmyvxswff6dg6v6sd5j2v9j8hc8ef2h9tal45gcja3xk`](https://preprod.cardanoscan.io/address/addr_test1wr4pktay4fmyvxswff6dg6v6sd5j2v9j8hc8ef2h9tal45gcja3xk) |
+| Offer script hash (`leftur_offer`) | `11571dfd013630e2bb553397395f4f8227be5c65cccc3a617c8b3ed1` |
+| Offer script address | [`addr_test1wqg4w80aqymrpc4m25eeww2lf7pz00juvhxvcwnp0j9na5gkpwulg`](https://preprod.cardanoscan.io/address/addr_test1wqg4w80aqymrpc4m25eeww2lf7pz00juvhxvcwnp0j9na5gkpwulg) |
 | Settings NFT policy ID (contracts-library) | `18664f4faa15d2dfca9d0302dc8c3cb769c1100f866173f0e3199456` |
 | Settings address | [`addr_test1wqvxvn604g2a9h72n5ps9hyv8jmknsgsp7rxzulsuvveg4sg2wxzp`](https://preprod.cardanoscan.io/address/addr_test1wqvxvn604g2a9h72n5ps9hyv8jmknsgsp7rxzulsuvveg4sg2wxzp) |
 
 | Lifecycle step | Preprod transaction |
 |----------------|---------------------|
 | Settings deployed | [`213a3e9e69…0deab6`](https://preprod.cardanoscan.io/transaction/213a3e9e692a8dd4f8cf8c42f5199d331fa6d930cf7360ff61b0e678220deab6) |
-| Helper wallets funded | [`d1a45a9eea…562e93`](https://preprod.cardanoscan.io/transaction/d1a45a9eea4a9b8910867d24488b1fba3bf0a8ccd6a35d45c8dc344c9c562e93) |
-| Stream created, Position NFT minted | [`7dcef07859…06e8cc`](https://preprod.cardanoscan.io/transaction/7dcef078593aa5c0d4734eabb3b14dd0bdb1d73d7e4371f5e739205ac106e8cc) |
-| Partial claim | [`a8f3a0c3ef…988965`](https://preprod.cardanoscan.io/transaction/a8f3a0c3ef367533b67e67d49a432746f7079c9e97250b8960809ae6a2988965) |
-| Listed | [`7f9437c079…6cb1e5`](https://preprod.cardanoscan.io/transaction/7f9437c07988624029cdf6d8af3f793ba7eb358aba227cb5e6a8f7a35f6cb1e5) |
-| Listing cancelled | [`8e77c35bff…3c33fd`](https://preprod.cardanoscan.io/transaction/8e77c35bff4799a7a3f7964ab4ca4cb3eb92c5dcef20810fe41c0ebbd53c33fd) |
-| Relisted | [`c2c8525fb1…0f3a3f`](https://preprod.cardanoscan.io/transaction/c2c8525fb1f20655eb431f200c09f09924a25951a7bc6b01040cb0ffd90f3a3f) |
-| Bought (fee to treasury) | [`2663c916ed…741d1c`](https://preprod.cardanoscan.io/transaction/2663c916edb3467ff3dec9ae63a87e4eaf7d033c884ed8d2ff03dd2f55741d1c) |
-| Final claim, NFT burned | [`4d51e1018a…fcf257`](https://preprod.cardanoscan.io/transaction/4d51e1018af6a3f8d3bcb0d472139a8b91408db417d27fdedef66392d7fcf257) |
-| Helper funds returned (contributor) | [`c50b500ca9…6382a9`](https://preprod.cardanoscan.io/transaction/c50b500ca953aa99e32e32212c81f882b90adf9d0c24cbede4f16ff8496382a9) |
-| Helper funds returned (buyer) | [`7373b153cd…744592`](https://preprod.cardanoscan.io/transaction/7373b153cd4b40b46e1b24b3a06b05311325188cc80e22a2b3723a5881744592) |
+| Helper wallets funded | [`05a8bc7973…40366e`](https://preprod.cardanoscan.io/transaction/05a8bc79733e07447eb584b9b753277622ecb78b995d7a72b8b99cc08e40366e) |
+| Stream created, Position NFT minted | [`ced85778a6…024ec3`](https://preprod.cardanoscan.io/transaction/ced85778a6ca4e52e0c041a628fc41e16445a85593ae5bc09c33276ddc024ec3) |
+| Partial claim | [`eb428b6ea5…dffbb1`](https://preprod.cardanoscan.io/transaction/eb428b6ea56c1ba26cb306e9d6237c026eb6731cdf1eb0b7efe508679bdffbb1) |
+| Listed | [`48dbd7ca5c…f2a38f`](https://preprod.cardanoscan.io/transaction/48dbd7ca5cae9eb4dccaae478895960b056bbfd9293c6ff6906d0c8ae7f2a38f) |
+| Listing cancelled | [`0abc41054e…94b26a`](https://preprod.cardanoscan.io/transaction/0abc41054ed0fd19916dbf10ce0ce8306e61144dee7fe14bfbb64cfa3394b26a) |
+| Relisted | [`eed34e63e5…ab6fad`](https://preprod.cardanoscan.io/transaction/eed34e63e5cee9fc2cd948816a3036c828b3cd28393a68a3db14e4273aab6fad) |
+| Bought (fee to treasury) | [`85d2c7b35d…5be68d`](https://preprod.cardanoscan.io/transaction/85d2c7b35dd5cb951d2a43caa9a2a5db28ce094beca075bcf49be18af35be68d) |
+| Payroll batch: two streams in one transaction | [`afd0c879ec…583a5e`](https://preprod.cardanoscan.io/transaction/afd0c879ec1b7f3c3a945bedf4976b0417f7a0f303e7ad80af8a64c621583a5e) |
+| Position split in two | [`78c9ddd312…67d411`](https://preprod.cardanoscan.io/transaction/78c9ddd3120ae69dc3979c3453f17cb9f5fb90f709877e34d0d711be6d67d411) |
+| Offer placed | [`de00f4b175…059ef9`](https://preprod.cardanoscan.io/transaction/de00f4b175e0718d9066f05c83b11d1aa951c778bfdff0a9d87008499c059ef9) |
+| Offer accepted (NFT to bidder, fee to treasury) | [`ce3f91e099…00b205`](https://preprod.cardanoscan.io/transaction/ce3f91e09991a4ae916c0c83894bdaa37c374d53eae899f99b1b17850d00b205) |
+| Second offer placed | [`003a5590d7…bc689b`](https://preprod.cardanoscan.io/transaction/003a5590d74ec174c4e34f611c48e32129f6ffed45b1ec308a80a4cc48bc689b) |
+| Offer withdrawn by the bidder | [`753eb8e699…9605a0`](https://preprod.cardanoscan.io/transaction/753eb8e69902751d90c3ca67d1cd9d5a200a311438054f03ed0b1322e39605a0) |
+| Final claim, NFT burned | [`86c3ca113f…9e2083`](https://preprod.cardanoscan.io/transaction/86c3ca113f7c25199895ac3bb2b26ff5e704d825b0748bf1fd21e5534b9e2083) |
+| Final claim of the batch stream, NFT burned | [`85b445f426…11f632`](https://preprod.cardanoscan.io/transaction/85b445f4264175005a892c170fc9fa3948fabcfaf03587164da161848611f632) |
+| Final claim of the sold half, NFT burned | [`424b22a4c9…9595ba`](https://preprod.cardanoscan.io/transaction/424b22a4c99e25d20486a5ffef7b1ba46d3bbd5487af07d8122e40c8ef9595ba) |
+| Final claim of the kept half, NFT burned | [`df4469d8c5…0758ab`](https://preprod.cardanoscan.io/transaction/df4469d8c57e6bdf2764b7e73a9459c5bf28d8f11b3ccf1ad7db031c180758ab) |
+| Helper funds returned (contributor) | [`31cdd81371…aadc22`](https://preprod.cardanoscan.io/transaction/31cdd8137176bcc5df35e3f52a06fb1f30374b6491fad521ed611d0135aadc22) |
+| Helper funds returned (buyer) | [`46785defff…d8b347`](https://preprod.cardanoscan.io/transaction/46785deffffd7db3e0257af25534a2d90fa498a5e6aa7a93d0e8c579a6d8b347) |
+| Demo: test token minted, demo wallets funded | [`4f2327f00b…0fcf8b`](https://preprod.cardanoscan.io/transaction/4f2327f00b9f27beb215b704e57ba88b12ea2e6ddb2a499e23b196f0a40fcf8b) |
+| Demo: six streams opened in one batch (five ADA, one token) | [`97ea8fe45c…4fc3c4`](https://preprod.cardanoscan.io/transaction/97ea8fe45c6591d285bd81c76233a95e316591c99415f4ec3ff5f26cfe4fc3c4) |
+| Demo listing 1 | [`11bb0df4df…2321d2`](https://preprod.cardanoscan.io/transaction/11bb0df4dfa7a28649a0d381f9610c447995f5aa40a421feb5e243d4172321d2) |
+| Demo listing 2 (expires) | [`cc8460cd10…9ed545`](https://preprod.cardanoscan.io/transaction/cc8460cd10e48198c831ef2d1addaf5bc0abc0e62abbebabf095f8e5f69ed545) |
+| Demo listing 3 | [`ee2649b437…17a09c`](https://preprod.cardanoscan.io/transaction/ee2649b437ddede74a598f20c0aefe230ffc594ad0040c4f800e1cdbe217a09c) |
+| Demo listing 4 | [`e6649b53a6…d2b8d6`](https://preprod.cardanoscan.io/transaction/e6649b53a614988434d69721779a1f4ccaf85ec136037890099a0ac847d2b8d6) |
+| Demo listing: token stream for ADA | [`f57f70b4f5…a50b8f`](https://preprod.cardanoscan.io/transaction/f57f70b4f53c6d6f2c7684c08988e763da513e8af6ddd59ba09ff73bc6a50b8f) |
+| Demo offer on an unlisted stream | [`c376d1b1c2…3dd329`](https://preprod.cardanoscan.io/transaction/c376d1b1c2c6162515778d44fffe6a2d8b7067f59920054218eb6210ca3dd329) |
+| Demo offer under a listing's ask | [`91e1dac996…3ffefa`](https://preprod.cardanoscan.io/transaction/91e1dac996c8a2ba07d9fb6ad62772ffb4fec26f22d2a283ed0f6cfdd03ffefa) |
 
 ### Mainnet
 
