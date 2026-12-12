@@ -53,6 +53,8 @@ const landingIds = landingLinks.map((l) => l.id);
 export function Layout() {
   const { pathname } = useLocation();
   const isLanding = pathname === "/";
+  // Docs are reading pages: no wallet or network controls there.
+  const isDocs = pathname.startsWith("/docs");
   const [open, setOpen] = useState(false);
   const section = useActiveSection(landingIds, isLanding);
   useEffect(() => {
@@ -86,7 +88,7 @@ export function Layout() {
                     </NavLink>
                   ))}
             </nav>
-            {isLanding ? (
+            {isLanding || isDocs ? (
               <Button to="/exchange" size="sm" className="hidden sm:inline-flex">
                 Launch app
               </Button>
