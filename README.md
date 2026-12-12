@@ -80,8 +80,8 @@ transaction by hand.
 
 The script hashes and transaction hashes below come from
 [`deployments/preprod.json`](deployments/preprod.json), which
-`just deploy-preprod` and `just smoke-preprod` write. The app's **Preprod
-proof** page (`/verify`) reads the same file.
+`just deploy-preprod` and `just smoke-preprod` write. The app's **Proof**
+page (`/verify`) reads the same file.
 
 | Item | Value |
 |------|-------|
@@ -116,17 +116,20 @@ just frontend                            # build, install, serve http://localhos
 - **Provider key.** Use a free [Blockfrost](https://blockfrost.io) Preprod
   project id, or a [Koios](https://koios.rest) token. Put it in
   `frontend/.env` (`VITE_BLOCKFROST_KEY` / `VITE_KOIOS_KEY`), or paste it on
-  the **Preprod proof** page. It is stored only in your browser.
+  the **Proof** page. It is stored only in your browser.
 - **Wallet.** Use any CIP-30 wallet on Preprod (Lace, Eternl, Nami, Vespr),
   or click **Burner wallet** for a key generated in the browser. Fund it from
   the [Preprod faucet](https://docs.cardano.org/cardano-testnets/tools/faucet).
 - **Pages.**
   - `/`: overview.
-  - `/market`: live listings with implied discount and APY, and one-click
-    buy.
-  - `/create`: lock ADA and mint a Position NFT.
-  - `/portfolio`: claim, list or cancel.
-  - `/verify`: script addresses and Cardanoscan links.
+  - `/exchange`: every stream and listing, with its implied discount and APY,
+    and one-click buy.
+  - `/stream/<position>`: one Position NFT: its certificate, unlock chart,
+    the terms its vault enforces, and claim, list, buy or cancel.
+  - `/create`: lock ADA and mint a Position NFT, with a live preview.
+  - `/portfolio`: your positions, claimable to the second, and your listings.
+  - `/verify`: each claim next to its validator, its tests and its Preprod
+    transaction, plus live checks of the Settings UTxO.
 
 [`DEMO.md`](DEMO.md) walks through the whole lifecycle in about five minutes.
 
