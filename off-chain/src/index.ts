@@ -1,11 +1,10 @@
-// Library entry point. Re-exports the framework-agnostic core so the package
-// can be imported from a backend or a frontend:
+// Library entry point. Framework-agnostic (no Node-only imports), so it can be
+// used from a backend, the CLI, or a browser frontend:
 //
-//   import { GiftCardContract, ProtocolSettings } from "leftur-off-chain";
+//   import { LefturContract, ProtocolSettings, quote } from "leftur-off-chain";
 //
-// Node-only helpers (reading the blueprint from disk, building a wallet from
-// environment variables, persisting the Settings deployment) live behind the
-// "leftur-off-chain/node" subpath so they never reach a browser
-// bundle.
-export * from "./contract.js";
+// Node-only helpers (reading .env, wallets from a mnemonic, persisting the
+// deployment) live behind "leftur-off-chain/node".
+export * from "./leftur.js";
+export * from "./pricing.js";
 export * from "./settings.js";
