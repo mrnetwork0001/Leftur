@@ -181,7 +181,9 @@ export function Layout() {
               <StackLogos size={18} muted />
             </div>
             <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-faint">
-              {config.testnet ? `${config.label}, test ADA, no real funds` : "Mainnet, real ADA, not audited"}
+              {config.testnet
+                ? `Live on Preprod and Mainnet · viewing ${config.label}, test ADA`
+                : "Live on Preprod and Mainnet · viewing Mainnet, real ADA, not audited"}
             </span>
           </div>
         </div>

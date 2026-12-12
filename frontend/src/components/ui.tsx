@@ -380,7 +380,7 @@ export function NetworkBadge({ compact = false }: { compact?: boolean }) {
       <span className={`h-1.5 w-1.5 animate-pulse-dot rounded-full ${config.testnet ? "bg-stream" : "bg-listed"}`} />
       {config.network}
       {!compact && (
-        <span className="text-faint">{config.testnet ? "· test ADA · no real funds" : "· real ADA · not audited"}</span>
+        <span className="text-faint">{config.testnet ? "· test ADA" : "· real ADA · not audited"}</span>
       )}
     </span>
   );
