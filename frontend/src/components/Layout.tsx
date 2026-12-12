@@ -1,68 +1,64 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { Button, Logo } from "./ui";
+import { Logo, NetworkBadge } from "./ui";
+import { StackLogos } from "./StackLogos";
 import { WalletButton } from "./WalletButton";
-import { config } from "../lib/config";
+import { FAUCET_URL } from "../lib/config";
 
 const appLinks = [
-  { to: "/market", label: "Marketplace" },
-  { to: "/create", label: "Create stream" },
+  { to: "/exchange", label: "Exchange" },
+  { to: "/create", label: "Create" },
   { to: "/portfolio", label: "My streams" },
-  { to: "/verify", label: "Preprod proof" },
+  { to: "/verify", label: "Proof" },
 ];
 
 export function Layout() {
   const { pathname } = useLocation();
   const isLanding = pathname === "/";
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    setOpen(false);
+    window.scrollTo({ top: 0 });
+  }, [pathname]);
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 border-b border-line/80 bg-ink/80 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-page items-center gap-6 px-5">
+      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-ink/75 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-page items-center gap-4 px-5">
           <Link to="/" aria-label="Leftur home">
-            <Logo className="text-lg" />
+            <Logo />
           </Link>
-          <nav className="hidden items-center gap-1 md:flex">
-            {appLinks.map((l) => (
-              <NavLink
-                key={l.to}
-                to={l.to}
-                className={({ isActive }) =>
-                  `rounded-lg px-3 py-2 text-sm transition ${isActive ? "bg-raised text-fg" : "text-muted hover:text-fg"}`
-                }
-              >
-                {l.label}
-              </NavLink>
-            ))}
-          </nav>
           <div className="ml-auto flex items-center gap-3">
-            <span className="hidden items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs text-muted sm:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-mint" />
-              {config.network}
-            </span>
-            {isLanding ? (
-              <Link to="/market">
-                <Button>Launch app</Button>
-              </Link>
-            ) : (
-              <WalletButton />
-            )}
+            <nav className="hidden items-center gap-1 md:flex">
+              {appLinks.map((l) => (
+                <NavLink
+                  key={l.to}
+                  to={l.to}
+                  className={({ isActive }) =>
+                    `rounded-full px-3.5 py-1.5 text-[13.5px] transition ${isActive ? "bg-white/[0.07] text-paper" : "text-mute hover:text-paper"}`
+                  }
+                >
+                  {l.label}
+                </NavLink>
+              ))}
+            </nav>
+            {!isLanding && <WalletButton />}
             <button
-              className="rounded-lg p-2 text-muted hover:text-fg md:hidden"
+              className="rounded-full p-2 text-mute hover:text-paper md:hidden"
               onClick={() => setOpen((o) => !o)}
               aria-label="Toggle menu"
+              aria-expanded={open}
             >
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
+                <path d={open ? "M6 6l12 12M18 6L6 18" : "M4 7h16M4 12h16M4 17h16"} strokeLinecap="round" />
               </svg>
             </button>
           </div>
         </div>
         {open && (
-          <nav className="border-t border-line px-5 py-3 md:hidden">
+          <nav className="border-t border-white/[0.06] px-5 py-3 md:hidden">
             {appLinks.map((l) => (
-              <NavLink key={l.to} to={l.to} onClick={() => setOpen(false)} className="block py-2 text-sm text-muted hover:text-fg">
+              <NavLink key={l.to} to={l.to} className="block py-2.5 text-[15px] text-dim hover:text-paper">
                 {l.label}
               </NavLink>
             ))}
@@ -74,14 +70,83 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-page flex-col gap-3 px-5 py-8 text-sm text-faint sm:flex-row sm:items-center sm:justify-between">
-          <Logo className="text-muted" />
-          <span>
-            Built on Cardano with Aiken, MeshJS and the IOG contracts-library. Testnet software, not audited.
-          </span>
+      <footer className="mt-24 border-t border-white/[0.06]">
+        <div className="mx-auto grid max-w-page gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+          <div>
+            <Logo />
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-mute">
+              A liquid secondary market for locked vesting streams on Cardano. Built on the IOG contracts-library.
+              Testnet software, not audited.
+            </p>
+            <div className="mt-5">
+              <NetworkBadge />
+            </div>
+          </div>
+          <FooterCol
+            title="App"
+            links={[
+              ["Exchange", "/exchange"],
+              ["Create a stream", "/create"],
+              ["My streams", "/portfolio"],
+              ["Proof", "/verify"],
+            ]}
+          />
+          <FooterCol
+            title="Protocol"
+            links={[
+              ["How it works", "/#lifecycle"],
+              ["Refusals", "/#refusals"],
+              ["Fees", "/#fees"],
+              ["FAQ", "/#faq"],
+            ]}
+          />
+          <FooterCol
+            title="Get started"
+            links={[
+              ["Preprod faucet ↗", FAUCET_URL],
+              ["Blockfrost key ↗", "https://blockfrost.io"],
+              ["Koios key ↗", "https://koios.rest"],
+              ["contracts-library ↗", "https://github.com/input-output-hk/contracts-library"],
+            ]}
+          />
+        </div>
+        <div className="border-t border-white/[0.06]">
+          <div className="mx-auto flex max-w-page flex-wrap items-center justify-between gap-5 px-5 py-6">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+              <span className="label">Built with</span>
+              <StackLogos size={18} muted />
+            </div>
+            <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-faint">Preprod, test ADA, no real funds</span>
+          </div>
         </div>
       </footer>
+    </div>
+  );
+}
+
+function FooterCol({ title, links }: { title: string; links: [string, string][] }) {
+  return (
+    <div>
+      <div className="label">{title}</div>
+      <ul className="mt-4 space-y-2.5 text-sm">
+        {links.map(([label, to]) => (
+          <li key={label}>
+            {to.startsWith("http") ? (
+              <a href={to} target="_blank" rel="noreferrer" className="text-dim hover:text-paper">
+                {label}
+              </a>
+            ) : to.includes("#") ? (
+              <a href={to} className="text-dim hover:text-paper">
+                {label}
+              </a>
+            ) : (
+              <Link to={to} className="text-dim hover:text-paper">
+                {label}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
