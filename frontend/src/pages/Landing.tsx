@@ -14,7 +14,7 @@ import { YieldCalculator } from "./landing/YieldCalculator";
 
 const PROOF = [
   ["66", "validator tests", "58 unit, 8 property-based"],
-  ["9", "devnet transactions", "full lifecycle in just test"],
+  ["2", "live networks", "Preprod and Mainnet, full lifecycle on each"],
   ["1", "transaction per sale", "pay, fee and NFT move together"],
   ["10%", "hard fee cap", "even for the Settings admin"],
 ];
