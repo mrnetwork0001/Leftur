@@ -1,3 +1,4 @@
+import { IconCheck, IconCross, IconValid } from "../components/Icons";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ATTACKS, runAttack, type AttackId, type AttackResult, type AttackSpec } from "leftur-off-chain";
 import { Address, Button, Glass, GlassHead, Notice, PageHeader, Pill, Spinner } from "../components/ui";
@@ -531,7 +532,7 @@ function Verdict({ spec, result, ms }: { spec: AttackSpec; result: AttackResult;
         <span className="label !text-[10px]">Rule</span> <span className="ml-1">{spec.rule}</span>
       </div>
       <div className="min-w-0 break-all font-mono text-[11px] text-mute">
-        <span className="text-stream">✓</span> aiken test {spec.test} · {spec.testFile}
+        <IconCheck className="text-stream" /> aiken test {spec.test} · {spec.testFile}
       </div>
     </div>
   );
@@ -542,7 +543,7 @@ function Verdict({ spec, result, ms }: { spec: AttackSpec; result: AttackResult;
     return (
       <div className="mt-3 animate-rise rounded-2xl border border-refused/25 bg-refused/[0.05] px-4 py-3.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-sm text-refused">✕</span>
+          <IconCross className="text-sm text-refused" />
           <Pill tone="refused">refused</Pill>
           <span className="text-[13px] text-paper">
             {isControl
@@ -575,7 +576,7 @@ function Verdict({ spec, result, ms }: { spec: AttackSpec; result: AttackResult;
       return (
         <div className="mt-3 animate-rise rounded-2xl border border-stream/25 bg-stream/[0.05] px-4 py-3.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-sm text-stream">✳</span>
+            <IconValid className="text-sm text-stream" />
             <Pill tone="live">valid</Pill>
             <span className="text-[13px] text-paper">every script passed</span>
             <span className="ml-auto font-mono text-[10.5px] text-faint">{ms} ms</span>

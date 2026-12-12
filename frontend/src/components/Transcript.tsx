@@ -1,3 +1,4 @@
+import { IconCross, IconValid } from "./Icons";
 import { useEffect, useState } from "react";
 import { useInView } from "../lib/motion";
 
@@ -44,7 +45,7 @@ export function Transcript({ events = LIFECYCLE_EVENTS, animate = true }: { even
     <ol ref={ref} className="divide-y divide-white/[0.05]">
       {events.slice(0, shown).map((e, i) => (
         <li key={i} className="grid animate-rise grid-cols-[18px_1fr_auto] items-start gap-3 px-5 py-3">
-          <span className={`pt-px font-mono text-sm ${MARK[e.outcome]}`}>{e.outcome === "refused" ? "✕" : "✳"}</span>
+          <span className={`pt-px font-mono text-sm ${MARK[e.outcome]}`}>{e.outcome === "refused" ? <IconCross /> : <IconValid />}</span>
           <div className="min-w-0">
             <div className="text-[13.5px] leading-snug text-paper">
               <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-mute">{e.who}</span>{" "}

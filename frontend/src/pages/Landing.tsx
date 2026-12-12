@@ -1,3 +1,4 @@
+import { IconCheck, IconCross, IconPending } from "../components/Icons";
 import { useRef, useState, type ReactNode } from "react";
 import { AtomicSwap } from "../components/AtomicSwap";
 import { LogoMark, STACK, StackLogos } from "../components/StackLogos";
@@ -332,7 +333,7 @@ export function Landing() {
             {REFUSALS.map(([attempt, rule, test]) => (
               <li key={test} className="grid gap-2 px-5 py-4 md:grid-cols-[1.1fr_1fr_1fr] md:gap-6">
                 <span className="flex gap-3 text-paper">
-                  <span className="stamp-x inline-block font-mono text-refused">✕</span>
+                  <span className="stamp-x inline-block text-refused"><IconCross /></span>
                   {attempt}
                 </span>
                 <span className="text-sm text-dim">{rule}</span>
@@ -435,7 +436,7 @@ export function Landing() {
                 ...(isDeployed("mainnet") ? ["Deployed on Preprod and Mainnet, one switch in the header"] : []),
               ].map((t) => (
                 <li key={t} className="flex gap-3">
-                  <span className="text-stream">✓</span>
+                  <IconCheck className="mt-[3px] text-stream" />
                   {t}
                 </li>
               ))}
@@ -451,7 +452,7 @@ export function Landing() {
                 ...(isDeployed("mainnet") ? [] : ["A Mainnet deployment (the app already switches networks)"]),
               ].map((t) => (
                 <li key={t} className="flex gap-3">
-                  <span className="text-listed">○</span>
+                  <IconPending className="mt-[3px] text-listed" />
                   {t}
                 </li>
               ))}

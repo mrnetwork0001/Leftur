@@ -1,3 +1,4 @@
+import { StreamGlyph } from "../components/Icons";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { OffersChip } from "../components/Offers";
@@ -147,9 +148,7 @@ export function Exchange() {
                 className="grid cursor-pointer grid-cols-2 items-center gap-x-4 gap-y-3 px-5 py-4 transition hover:bg-cobalt/[0.04] lg:grid-cols-[2.2fr_0.9fr_1fr_1.1fr_1fr_0.8fr_0.7fr_0.7fr_auto]"
               >
                 <div className="col-span-2 flex min-w-0 items-center gap-3 lg:col-span-1">
-                  <span className="paper grid h-10 w-8 shrink-0 place-items-center rounded-[3px] font-mono text-[8px] tracking-wider text-[#10162a]/70">
-                    NFT
-                  </span>
+                  <StreamGlyph pct={vestedPct} ticker={v.asset.ticker} />
                   <div className="min-w-0">
                     <Link to={`/stream/${v.id}`} className="block truncate font-medium text-paper hover:text-azure" onClick={(e) => e.stopPropagation()}>
                       {v.label}

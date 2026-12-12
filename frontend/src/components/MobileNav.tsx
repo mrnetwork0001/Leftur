@@ -1,3 +1,4 @@
+import { IconCheck } from "./Icons";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, NavLink, useLocation } from "react-router-dom";
@@ -154,7 +155,7 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
                 {!isDeployed(n) && <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.12em] text-faint">not deployed</span>}
               </span>
               <span className="text-xs text-mute">{NETWORKS[n].testnet ? "test ADA" : "real ADA"}</span>
-              {active && <span className="text-azure">✓</span>}
+              {active && <IconCheck className="text-azure" />}
             </button>
           );
         })}
