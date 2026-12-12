@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Certificate } from "../components/Certificate";
+import { LivePosition } from "../components/LivePosition";
 import { OffersPanel, type OfferRole } from "../components/Offers";
 import { CancelButton, ClaimButton, ListForm } from "../components/PositionActions";
 import { SplitForm, SplitLinks, recallSplit } from "../components/SplitForm";
@@ -89,7 +89,7 @@ export function StreamPage() {
       </Link>
       <div className="mt-6">
         <PageHeader
-          label={`${view.category} · Position ${view.position.slice(2, 10)}`}
+          label={`${view.category} · Position ${view.position.slice(0, 8)}`}
           title={view.label}
           right={
             <div className="flex flex-wrap gap-2">
@@ -103,7 +103,7 @@ export function StreamPage() {
       <div className="mt-10 grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
         {/* Left: the certificate and what you can do */}
         <div className="space-y-6">
-          <Certificate view={view} now={now} policyId={deployment?.vaultHash} />
+          <LivePosition view={view} policyId={deployment?.vaultHash} />
 
           <Glass lit className="overflow-hidden">
             <GlassHead title="Actions" meta={address ? "wallet connected" : "read only"} />

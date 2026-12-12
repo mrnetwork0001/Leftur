@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { AssetPicker } from "../components/AssetPicker";
-import { Certificate } from "../components/Certificate";
+import { LivePosition } from "../components/LivePosition";
 import { TxStatus, useTx } from "../components/TxStatus";
 import { VestingChart } from "../components/VestingChart";
 import { Button, Field, Glass, GlassHead, inputCls, Notice, PageHeader, Segmented } from "../components/ui";
@@ -188,7 +188,7 @@ export function Create() {
         </Glass>
 
         <div className="space-y-6">
-          <Certificate view={preview} now={Date.now()} stamp="PREVIEW" policyId={deployment?.vaultHash} />
+          <LivePosition view={preview} tag="PREVIEW" policyId={deployment?.vaultHash} />
           <Glass className="overflow-hidden">
             <GlassHead title="Unlock curve" meta="linear, floored per block" />
             <div className="px-3 pb-4 pt-2">
