@@ -1,247 +1,173 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { chainTime, type Listing as LiveListing, type Stream } from "leftur-off-chain";
-import { Badge, Button, Card, StreamBar } from "../components/ui";
-import { TxStatus, useTx } from "../components/TxStatus";
-import { claimable, fmtAmount, fmtDuration, fmtPct, quote, vestedQuantity } from "../lib/yield";
-import { useWallet } from "../lib/wallet";
-import { tickerOf } from "../lib/demo";
+import { CancelButton, ClaimButton, ListForm } from "../components/PositionActions";
+import { Button, Glass, Notice, PageHeader, Stat, StatGrid, StatePill, VestingBar } from "../components/ui";
+import { useHoldings } from "../lib/holdings";
+import { useNow, useStreams, type StreamView } from "../lib/streams";
+import { claimable, fmtAmount, fmtDuration, vestedQuantity } from "../lib/yield";
 
-const DAY = 86_400_000;
-
-function PositionCard({ stream, now }: { stream: Stream; now: number }) {
-  const { leftur, provider } = useWallet();
-  const { state, run } = useTx();
-  const [ask, setAsk] = useState("");
-  const [expiryDays, setExpiryDays] = useState("");
-  const asset = stream.datum.bundle[0]!;
-  const ticker = tickerOf(asset.unit);
-  const dec = asset.unit === "lovelace" ? 6 : 0;
-  const s = { total: asset.total, locked: stream.locked[asset.unit] ?? 0n, start: stream.datum.start, end: stream.datum.end };
-  const claim = claimable(s, now);
-  const claimedPct = s.total > 0n ? Number(((s.total - s.locked) * 10_000n) / s.total) / 100 : 0;
-  const vestedPct = s.total > 0n ? Number((vestedQuantity(s.total, s.start, s.end, now) * 10_000n) / s.total) / 100 : 0;
-  const askUnits = ask ? BigInt(Math.round(Number(ask) * 10 ** dec)) : 0n;
-  const q = askUnits > 0n ? quote(s, Number(askUnits), now) : null;
-  const final = now >= s.end;
-
-  return (
-    <Card className="p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <Badge tone="mint">Position NFT</Badge>
-          <h3 className="mt-3 truncate font-mono text-sm">{stream.datum.position.slice(0, 20)}…</h3>
-        </div>
-        <span className="text-xs text-faint">{final ? "fully vested" : `${fmtDuration(s.end - now)} left`}</span>
-      </div>
-      <div className="mt-4">
-        <StreamBar claimedPct={claimedPct} vestedPct={vestedPct} />
-      </div>
-      <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-        <div>
-          <dt className="text-xs text-faint">Locked</dt>
-          <dd className="num font-medium">
-            {fmtAmount(s.locked, dec)} {ticker}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-faint">Claimable now</dt>
-          <dd className="num font-medium text-mint">
-            {fmtAmount(claim, dec)} {ticker}
-          </dd>
-        </div>
-      </dl>
-      <p className="mt-3 text-xs text-faint">
-        Claim before {new Date(stream.datum.recovery).toLocaleDateString()}: after that, the stream's creator can
-        recover anything left unclaimed.
-      </p>
-
-      <Button
-        className="mt-5 w-full"
-        disabled={claim <= 0n || state.kind === "busy"}
-        onClick={() =>
-          run(final ? "Final claim" : "Claim", async () => (await leftur!.claim(stream, await chainTime(provider!))).built)
-        }
-      >
-        {final ? "Claim everything & close stream" : `Claim ${fmtAmount(claim, dec)} ${ticker}`}
-      </Button>
-
-      {!final && (
-        <div className="mt-5 border-t border-line pt-5">
-          <div className="text-sm font-medium">List for sale</div>
-          <div className="mt-3 grid grid-cols-[1fr_110px] gap-2">
-            <input
-              inputMode="decimal"
-              value={ask}
-              onChange={(e) => setAsk(e.target.value.replace(/[^0-9.]/g, ""))}
-              placeholder={`Ask in ${ticker}`}
-              className="num w-full rounded-xl border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-mint/60"
-            />
-            <input
-              inputMode="numeric"
-              value={expiryDays}
-              onChange={(e) => setExpiryDays(e.target.value.replace(/[^0-9]/g, ""))}
-              placeholder="Expiry (days)"
-              className="w-full rounded-xl border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-mint/60"
-            />
-          </div>
-          {q && (
-            <p className="mt-2 text-xs text-muted">
-              {fmtPct(q.discountPct)} below face value · buyer's implied APY{" "}
-              <span className="text-mint">{fmtPct(q.apy)}</span>
-              {claim > 0n && " · claim first: unclaimed funds go to the buyer"}
-            </p>
-          )}
-          <Button
-            variant="outline"
-            className="mt-3 w-full"
-            disabled={askUnits <= 0n || state.kind === "busy"}
-            onClick={() =>
-              run("Listing", async () =>
-                leftur!.list({
-                  position: stream.datum.position,
-                  askUnit: asset.unit,
-                  askAmount: askUnits,
-                  expiry: expiryDays ? (await chainTime(provider!)) + Number(expiryDays) * DAY : null,
-                }),
-              )
-            }
-          >
-            List Position NFT
-          </Button>
-        </div>
-      )}
-      <TxStatus state={state} />
-    </Card>
-  );
+function pct(s: StreamView["stream"], now: number) {
+  const vested = s.total > 0n ? Number((vestedQuantity(s.total, s.start, s.end, now) * 10_000n) / s.total) / 100 : 0;
+  const claimed = s.total > 0n ? Number(((s.total - s.locked) * 10_000n) / s.total) / 100 : 0;
+  return { vested, claimed };
 }
 
-function ListingRow({ l }: { l: LiveListing }) {
-  const { leftur } = useWallet();
-  const { state, run } = useTx();
-  const dec = l.datum.askUnit === "lovelace" ? 6 : 0;
+function PositionCard({ view, now }: { view: StreamView; now: number }) {
+  const s = view.stream;
+  const { vested, claimed } = pct(s, now);
+  const amt = (v: bigint) => `${fmtAmount(v, view.asset.decimals, 2)} ${view.asset.ticker}`;
   return (
-    <Card className="p-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="font-mono text-sm">{l.datum.position.slice(0, 20)}…</div>
-          <div className="mt-1 text-sm text-muted">
-            Ask {fmtAmount(l.datum.askAmount, dec)} {tickerOf(l.datum.askUnit)}
-            {l.datum.expiry && ` · expires ${new Date(l.datum.expiry).toLocaleDateString()}`}
-          </div>
+    <Glass lit className="flex flex-col p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <Link to={`/stream/${view.id}`} className="block truncate font-semibold text-paper hover:text-azure">
+            {view.label}
+          </Link>
+          <div className="mt-0.5 font-mono text-[11px] text-mute">{view.position.slice(2, 18)}…</div>
         </div>
-        <Button variant="outline" disabled={state.kind === "busy"} onClick={() => run("Cancel", () => leftur!.cancel(l))}>
-          Cancel listing
-        </Button>
+        <StatePill state={view.state} />
       </div>
-      <TxStatus state={state} />
-    </Card>
+      <div className="mt-5">
+        <div className="mb-2 flex justify-between font-mono text-[11px] text-mute">
+          <span>{vested.toFixed(1)}% vested</span>
+          <span>{now >= s.end ? "fully vested" : `${fmtDuration(s.end - now)} left`}</span>
+        </div>
+        <VestingBar claimedPct={claimed} vestedPct={vested} />
+      </div>
+      <dl className="mt-5 grid grid-cols-2 gap-4">
+        <div>
+          <dt className="label">In the vault</dt>
+          <dd className="num mt-1.5 text-paper">{amt(s.locked)}</dd>
+        </div>
+        <div>
+          <dt className="label">Claimable now</dt>
+          <dd className="num mt-1.5 text-azure">{amt(claimable(s, now))}</dd>
+        </div>
+      </dl>
+      <p className="mt-4 text-xs text-mute">
+        Claim before {new Date(view.recovery).toLocaleDateString()}: after it, the sponsor can recover what is unclaimed.
+      </p>
+      <ClaimButton view={view} now={now} className="mt-5" />
+      {now < s.end && (
+        <details className="group mt-4 border-t border-white/[0.06] pt-4">
+          <summary className="label cursor-pointer list-none hover:text-paper">
+            <span className="text-azure group-open:hidden">+ </span>
+            <span className="hidden text-azure group-open:inline">− </span>
+            List for sale
+          </summary>
+          <div className="mt-4">
+            <ListForm view={view} now={now} />
+          </div>
+        </details>
+      )}
+    </Glass>
   );
 }
 
 export function Portfolio() {
-  const { connection, live, leftur, provider, version } = useWallet();
-  const [data, setData] = useState<{ held: Stream[]; listed: LiveListing[]; balance: bigint } | null>(null);
-  const [now, setNow] = useState(Date.now());
-  const [error, setError] = useState<string | null>(null);
-  const address = connection.kind === "none" ? null : connection.address;
+  const { streams, live, error } = useStreams();
+  const { address, holdings } = useHoldings();
+  const now = useNow(1000);
 
-  useEffect(() => {
-    if (!leftur || !provider || !address) return;
-    let cancelled = false;
-    setError(null);
-    (async () => {
-      const [utxos, streams, listings] = await Promise.all([
-        provider.fetchAddressUTxOs(address),
-        leftur.fetchStreams(),
-        leftur.fetchListings(),
-      ]);
-      const units = new Set(utxos.flatMap((u) => u.output.amount.map((a) => a.unit)));
-      const balance = utxos.reduce(
-        (sum, u) => sum + BigInt(u.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0"),
-        0n,
-      );
-      if (cancelled) return;
-      setData({
-        held: streams.filter((s) => units.has(s.unit)),
-        listed: listings.filter((l) => l.datum.seller === address),
-        balance,
-      });
-      setNow(Date.now());
-    })().catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
-    return () => {
-      cancelled = true;
-    };
-  }, [leftur, provider, address, version]);
+  const held = (streams ?? []).filter((v) => !v.demo && holdings?.units.has(v.id));
+  const listed = (streams ?? []).filter((v) => !v.demo && v.state === "listed" && v.listing?.seller === address);
+  const claimableAda = held.filter((v) => v.asset.unit === "lovelace").reduce((a, v) => a + claimable(v.stream, now), 0n);
 
   return (
-    <div className="mx-auto max-w-page px-5 py-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">My streams</h1>
-          <p className="mt-2 text-muted">Position NFTs in your wallet, what you can claim right now, and your open listings.</p>
-        </div>
-        {data && <div className="num text-sm text-muted">Wallet balance {fmtAmount(data.balance, 6)} ADA</div>}
-      </div>
+    <div className="mx-auto max-w-page px-5 pt-12">
+      <PageHeader label="My streams" title="Your positions," accent="claimable to the second.">
+        Position NFTs in your wallet, what each one lets you claim right now, and the ones you have listed.
+      </PageHeader>
 
       {!live && (
-        <Card className="mt-8 px-6 py-12 text-center">
-          <h2 className="text-lg font-semibold">Not connected to Preprod yet</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-            Add your free Blockfrost or Koios key on the{" "}
-            <Link to="/verify" className="text-mint hover:underline">
-              Preprod proof
-            </Link>{" "}
-            page to see live positions.
-          </p>
-        </Card>
+        <div className="mt-10">
+          <Notice
+            tone="warn"
+            title="Not connected to Preprod yet"
+            action={
+              <Button to="/verify" size="sm" variant="secondary">
+                Add a provider key
+              </Button>
+            }
+          >
+            Add a free Blockfrost or Koios key to read your positions.
+          </Notice>
+        </div>
+      )}
+      {live && !address && (
+        <div className="mt-10">
+          <Notice tone="info" title="Connect a wallet to see your positions">
+            Lace, Eternl, Nami or Vespr on Preprod, or a one-click burner wallet from the Connect button.
+          </Notice>
+        </div>
+      )}
+      {error && (
+        <div className="mt-6">
+          <Notice tone="error" title="Could not read Preprod">
+            {error}
+          </Notice>
+        </div>
       )}
 
-      {live && connection.kind === "none" && (
-        <Card className="mt-8 px-6 py-14 text-center">
-          <h2 className="text-lg font-semibold">Connect a wallet to see your positions</h2>
-          <p className="mt-2 text-sm text-muted">Lace, Eternl, Nami or Vespr on Preprod, or a one-click burner wallet.</p>
-        </Card>
-      )}
-
-      {error && <div className="mt-6 rounded-xl border border-rose/30 bg-rose/5 px-4 py-3 text-sm text-rose">{error}</div>}
-
-      {live && address && data && (
+      {live && address && (
         <>
-          <h2 className="mt-10 text-lg font-semibold">Held positions</h2>
-          {data.held.length === 0 ? (
-            <Card className="mt-4 px-6 py-10 text-center">
-              <p className="text-sm text-muted">No Position NFTs in this wallet yet.</p>
-              <div className="mt-5 flex justify-center gap-3">
-                <Link to="/create">
-                  <Button>Create a stream</Button>
-                </Link>
-                <Link to="/market">
-                  <Button variant="outline">Browse marketplace</Button>
-                </Link>
+          <StatGrid className="mt-10">
+            <Stat label="Wallet balance" value={holdings ? fmtAmount(holdings.lovelace, 6, 2) : "…"} hint="ADA" />
+            <Stat label="Positions held" value={held.length} />
+            <Stat label="Claimable now" value={fmtAmount(claimableAda, 6, 2)} accent hint="ADA across positions" />
+            <Stat label="Listed by you" value={listed.length} />
+          </StatGrid>
+
+          <h2 className="label mt-14">Held positions</h2>
+          {streams === null || holdings === null ? (
+            <p className="mt-4 text-sm text-mute">Reading Preprod…</p>
+          ) : held.length === 0 ? (
+            <Glass className="mt-4 px-6 py-12 text-center">
+              <div className="font-semibold text-paper">No Position NFTs in this wallet yet</div>
+              <p className="mt-2 text-sm text-dim">Create a stream, or buy one on the exchange.</p>
+              <div className="mt-6 flex justify-center gap-3">
+                <Button to="/create" size="sm">
+                  Create a stream
+                </Button>
+                <Button to="/exchange" size="sm" variant="secondary">
+                  Open the exchange
+                </Button>
               </div>
-            </Card>
+            </Glass>
           ) : (
-            <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {data.held.map((s) => (
-                <PositionCard key={s.unit} stream={s} now={now} />
+            <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {held.map((v) => (
+                <PositionCard key={v.id} view={v} now={now} />
               ))}
             </div>
           )}
 
-          <h2 className="mt-10 text-lg font-semibold">My listings</h2>
-          {data.listed.length === 0 ? (
-            <p className="mt-3 text-sm text-muted">No open listings.</p>
+          <h2 className="label mt-14">Your listings</h2>
+          {listed.length === 0 ? (
+            <p className="mt-4 text-sm text-mute">No open listings.</p>
           ) : (
-            <div className="mt-4 space-y-3">
-              {data.listed.map((l) => (
-                <ListingRow key={l.utxo.input.txHash + l.utxo.input.outputIndex} l={l} />
+            <Glass className="mt-4 divide-y divide-white/[0.05]">
+              {listed.map((v) => (
+                <div key={v.id} className="grid items-center gap-4 p-5 md:grid-cols-[1fr_auto_240px]">
+                  <div className="min-w-0">
+                    <Link to={`/stream/${v.id}`} className="font-medium text-paper hover:text-azure">
+                      {v.label}
+                    </Link>
+                    <div className="mt-1 text-sm text-dim">
+                      Ask{" "}
+                      <span className="num text-paper">
+                        {fmtAmount(v.listing!.ask.amount, v.listing!.ask.decimals)} {v.listing!.ask.ticker}
+                      </span>
+                      {v.listing!.expiry && ` · expires ${new Date(v.listing!.expiry).toLocaleDateString()}`}
+                    </div>
+                  </div>
+                  <StatePill state="listed" />
+                  <CancelButton view={v} />
+                </div>
               ))}
-            </div>
+            </Glass>
           )}
         </>
       )}
-      {live && address && !data && !error && <p className="mt-8 text-muted">Loading from Preprod…</p>}
     </div>
   );
 }
