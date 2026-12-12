@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Certificate } from "../components/Certificate";
 import { LogoMark, STACK, StackLogos } from "../components/StackLogos";
 import { Transcript } from "../components/Transcript";
-import { Button, Display, Eyebrow, Glass, GlassHead, Pill, SectionHead } from "../components/ui";
+import { Button, Display, Glass, GlassHead, Pill, SectionHead } from "../components/ui";
 import { demoStreams, useNow } from "../lib/streams";
 import { useWallet } from "../lib/wallet";
 import { isDeployed } from "../lib/deployment";
@@ -149,8 +149,7 @@ export function Landing() {
         <div className="grid-bg pointer-events-none absolute inset-0" />
         <div className="relative mx-auto grid max-w-page items-center gap-14 px-5 pb-16 pt-14 md:pt-20 lg:grid-cols-[1.05fr_1fr]">
           <div className="animate-rise">
-            <Eyebrow>Built on Cardano · contracts-library</Eyebrow>
-            <Display as="h1" className="mt-7 text-[clamp(46px,7vw,96px)] leading-[0.95]" accent="left to vest.">
+            <Display as="h1" className="text-[clamp(46px,7vw,96px)] leading-[0.95]" accent="left to vest.">
               Sell what's
             </Display>
             <p className="mt-8 max-w-xl text-[17px] leading-relaxed text-dim">
