@@ -17,13 +17,33 @@ import { deployment, type Deployment } from "./deployment";
 // extension, or an in-browser burner on Preprod only) and a LefturContract
 // bound to them.
 
-type Cip30Wallet = { name: string; icon: string; enable(): Promise<Cip30WalletApi> };
+type Cip30Wallet = { name?: string; icon?: string; apiVersion?: string; enable(): Promise<Cip30WalletApi> };
 
-// Mesh declares its own `window.cardano` type; read it through this view instead.
-const injected = (): Record<string, Cip30Wallet | undefined> =>
-  ((window as unknown as { cardano?: Record<string, Cip30Wallet | undefined> }).cardano ?? {});
+// Any CIP-30 wallet, not a fixed list: every entry of `window.cardano` that can be enabled is
+// one, whatever it calls itself. A few wallets inject under their own global instead (the keys
+// below); those are read too. Mesh declares its own `window.cardano` type, hence the casts.
+const OTHER_GLOBALS = ["okxwallet", "exodus", "bitkeep", "tokenpocket", "gatewallet"];
+// Names some wallets register twice under: the alias is dropped when the main entry is there.
+const ALIASES: Record<string, string> = { typhon: "typhoncip30" };
 
-export const SUPPORTED = ["lace", "eternl", "nami", "vespr", "typhoncip30", "flint", "yoroi"];
+function injected(): Record<string, Cip30Wallet> {
+  const w = window as unknown as Record<string, unknown>;
+  const out: Record<string, Cip30Wallet> = {};
+  const usable = (v: unknown): v is Cip30Wallet =>
+    typeof v === "object" && v !== null && typeof (v as Cip30Wallet).enable === "function";
+  try {
+    for (const [id, v] of Object.entries((w.cardano ?? {}) as Record<string, unknown>)) if (usable(v)) out[id] = v;
+    for (const g of OTHER_GLOBALS) {
+      const v = (w[g] as { cardano?: unknown } | undefined)?.cardano;
+      if (usable(v) && !out[g]) out[g] = v;
+    }
+  } catch {
+    // A wallet whose injected object throws on read is skipped, not fatal.
+  }
+  for (const [alias, main] of Object.entries(ALIASES)) if (out[alias] && out[main]) delete out[alias];
+  return out;
+}
+
 export type InstalledWallet = { id: string; name: string; icon: string };
 
 export type Connection =
@@ -35,6 +55,8 @@ export type Provider = BlockfrostProvider | KoiosProvider;
 
 type Ctx = {
   installed: InstalledWallet[];
+  /** Look for wallets again now. */
+  rescan: () => void;
   connection: Connection;
   connecting: boolean;
   error: string | null;
@@ -61,9 +83,20 @@ const BURNER_KEY = "leftur.burner.mnemonic";
 const BURNER_LINKED_KEY = "leftur.burner.linked";
 
 function discover(): InstalledWallet[] {
-  const c = injected();
-  return SUPPORTED.filter((id) => c[id]?.enable).map((id) => ({ id, name: c[id]!.name ?? id, icon: c[id]!.icon ?? "" }));
+  const seen = new Set<Cip30Wallet>();
+  const list: InstalledWallet[] = [];
+  for (const [id, w] of Object.entries(injected())) {
+    // The same object under two names is one wallet.
+    if (seen.has(w)) continue;
+    seen.add(w);
+    const name = typeof w.name === "string" && w.name ? w.name : id;
+    list.push({ id, name, icon: typeof w.icon === "string" ? w.icon : "" });
+  }
+  return list.sort((a, b) => a.name.localeCompare(b.name));
 }
+
+const sameWallets = (a: InstalledWallet[], b: InstalledWallet[]) =>
+  a.length === b.length && a.every((w, i) => w.id === b[i]!.id && w.icon === b[i]!.icon);
 
 function makeProvider(s: ProviderSettings): Provider | null {
   if (!s.key) return null;
@@ -81,11 +114,23 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [providerSettings, setPS] = useState<ProviderSettings>(loadProviderSettings);
   const [version, setVersion] = useState(0);
 
-  useEffect(() => {
-    setInstalled(discover());
-    const t = setTimeout(() => setInstalled(discover()), 800);
-    return () => clearTimeout(t);
+  // Extensions inject at their own pace, some seconds after load, and a peer-connected wallet
+  // appears whenever its owner links it. Look now, a few times early on, then keep looking.
+  const rescan = useCallback(() => {
+    const now = discover();
+    setInstalled((prev) => (sameWallets(prev, now) ? prev : now));
   }, []);
+  useEffect(() => {
+    rescan();
+    const early = [200, 800, 2000, 5000].map((ms) => setTimeout(rescan, ms));
+    const slow = setInterval(rescan, 3000);
+    window.addEventListener("focus", rescan);
+    return () => {
+      early.forEach(clearTimeout);
+      clearInterval(slow);
+      window.removeEventListener("focus", rescan);
+    };
+  }, [rescan]);
 
   const provider = useMemo(() => makeProvider(providerSettings), [providerSettings]);
 
@@ -120,7 +165,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         // Resolve the bech32 change address through Mesh.
         const builder = new TxBuilder({ network: config.network, provider: provider ?? undefined });
         const { changeAddress } = await builder.readPayer(api);
-        setConnection({ kind: "cip30", id, name: w.name, icon: w.icon, address: changeAddress, api });
+        setConnection({ kind: "cip30", id, name: w.name || id, icon: w.icon ?? "", address: changeAddress, api });
         localStorage.removeItem(BURNER_LINKED_KEY);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
@@ -182,6 +227,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   const value: Ctx = {
     installed,
+    rescan,
     connection,
     connecting,
     error,

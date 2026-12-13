@@ -19,8 +19,22 @@ const KNOWN: Known[] = [
   { id: "yoroi", name: "Yoroi", icon: "/wallets/yoroi.png", site: "https://yoroi-wallet.com", blurb: "by EMURGO" },
 ];
 
+// Blurbs for other wallets the page may find. Any CIP-30 wallet is listed when detected,
+// known here or not; this only gives the familiar ones a line of description.
+const BLURBS: Record<string, string> = {
+  nami: "extension",
+  flint: "extension",
+  gerowallet: "extension",
+  nufi: "extension and web",
+  begin: "mobile and extension",
+  tokeo: "mobile and extension",
+  okxwallet: "multi-chain",
+  exodus: "multi-chain",
+  cardwallet: "extension",
+};
+
 export function ConnectModal({ onClose }: { onClose: () => void }) {
-  const { installed, connection, connecting, error, connect, useBurner, provider } = useWallet();
+  const { installed, connection, connecting, error, connect, useBurner, provider, rescan } = useWallet();
   const [pending, setPending] = useState<string | null>(null);
 
   // Close once a wallet is linked; Esc closes; the page behind does not scroll.
@@ -40,6 +54,8 @@ export function ConnectModal({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (!connecting) setPending(null);
   }, [connecting]);
+  // A wallet unlocked or installed since the page loaded shows up as the dialog opens.
+  useEffect(() => rescan(), [rescan]);
 
   const detected = new Map(installed.map((w) => [w.id, w]));
   // Known wallets first, then any other detected CIP-30 wallet (e.g. Nami) with its own icon.
@@ -47,7 +63,7 @@ export function ConnectModal({ onClose }: { onClose: () => void }) {
     ...KNOWN.map((k) => ({ ...k, ok: detected.has(k.id), icon: detected.get(k.id)?.icon || k.icon })),
     ...installed
       .filter((w) => !KNOWN.some((k) => k.id === w.id))
-      .map((w) => ({ id: w.id, name: w.name, icon: w.icon, site: "", blurb: "detected", ok: true })),
+      .map((w) => ({ id: w.id, name: w.name, icon: w.icon, site: "", blurb: BLURBS[w.id.toLowerCase()] ?? "CIP-30 wallet", ok: true })),
   ];
   const found = rows.filter((w) => w.ok);
   const missing = rows.filter((w) => !w.ok);
@@ -95,11 +111,12 @@ export function ConnectModal({ onClose }: { onClose: () => void }) {
           </div>
 
           <div className="px-4 pb-2 pt-4">
-            <div className="label px-2 pb-2">Browser wallets · CIP-30</div>
+            <div className="label px-2 pb-2">Wallets found · any CIP-30 wallet</div>
             <ul className="space-y-1.5">
               {found.length === 0 && (
                 <li className="rounded-2xl border border-dashed border-white/10 px-4 py-3 text-sm text-mute">
-                  No wallet extension found in this browser.
+                  No wallet found in this browser yet. Install or unlock one and it appears here by itself. On a
+                  phone, open this page inside your wallet's dApp browser.
                 </li>
               )}
               {found.map((w) => {
