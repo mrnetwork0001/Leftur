@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { chainTime } from "leftur-off-chain";
 import { Button, Glass, Notice } from "../components/ui";
 import { TxStatus, useTx } from "../components/TxStatus";
@@ -23,6 +24,15 @@ export function BuyDialog({ view, now, feeBps, onClose }: { view: StreamView; no
   const q = l.sameAsset ? quote(view.stream, Number(l.ask.amount), now) : null;
   const canBuy = Boolean(l.live && leftur && provider && connection.kind !== "none");
   const ask = (v: bigint) => `${fmtAmount(v, l.ask.decimals)} ${l.ask.ticker}`;
+
+  // Esc closes the dialog, but not while a transaction is open on top of it.
+  const idle = state.kind === "idle";
+  useEffect(() => {
+    if (!idle) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [idle, onClose]);
 
   return (
     <div
