@@ -10,7 +10,12 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const blueprintPath = resolve(here, "..", "..", "blueprint", "plutus.json");
+// The fresh build output first; else the blueprint the deployed scripts were
+// compiled from, committed under deployments/ so a host without Aiken (such as
+// Vercel) still builds an app that matches the on-chain scripts.
+const built = resolve(here, "..", "..", "blueprint", "plutus.json");
+const deployed = resolve(here, "..", "..", "deployments", "plutus.json");
+const blueprintPath = existsSync(built) ? built : deployed;
 const outPath = resolve(here, "..", "src", "blueprint.generated.ts");
 
 const header =
@@ -26,7 +31,7 @@ if (existsSync(blueprintPath)) {
     null,
     2,
   )};\n`;
-  console.log(`Bundled ${blueprint.validators?.length ?? 0} validators from blueprint.`);
+  console.log(`Bundled ${blueprint.validators?.length ?? 0} validators from ${blueprintPath === built ? "blueprint" : "deployments/plutus.json"}.`);
 } else {
   body = "export const bundledBlueprint: Blueprint | null = null;\n";
   console.log("No blueprint found; emitted a null placeholder.");
