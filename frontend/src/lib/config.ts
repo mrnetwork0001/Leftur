@@ -38,6 +38,17 @@ const N = network.toUpperCase();
 const envKey = (name: string) =>
   String(env[`VITE_${N}_${name}`] ?? (network === "preprod" ? (env[`VITE_${name}`] ?? "") : "")).trim();
 
+/**
+ * Leftur's shared read connection: a small proxy that adds the provider key on the
+ * server, so no key ships in the page. Used when the build sets no provider of its own.
+ * Visitors can still use their own Blockfrost or Koios key from the Proof page.
+ */
+const SHARED_ENDPOINT: Record<Network, string> = {
+  preprod: "https://leftur-api.38.49.216.120.sslip.io/preprod",
+  mainnet: "https://leftur-api.38.49.216.120.sslip.io/mainnet",
+};
+const ownBuildProvider = Boolean(envKey("BLOCKFROST_URL") || envKey("BLOCKFROST_KEY") || envKey("KOIOS_KEY"));
+
 export const config = {
   network,
   networkId: NETWORKS[network].id,
@@ -45,7 +56,7 @@ export const config = {
   testnet: NETWORKS[network].testnet,
   provider: (env.VITE_PROVIDER ?? "blockfrost") as ProviderKind,
   blockfrostKey: envKey("BLOCKFROST_KEY"),
-  blockfrostUrl: envKey("BLOCKFROST_URL"),
+  blockfrostUrl: envKey("BLOCKFROST_URL") || (ownBuildProvider ? "" : SHARED_ENDPOINT[network]),
   /** Sent with requests to blockfrostUrl, e.g. a Demeter port's API key. */
   endpointKey: envKey("DEMETER_API_KEY"),
   koiosKey: envKey("KOIOS_KEY"),

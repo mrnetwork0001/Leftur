@@ -36,8 +36,8 @@ test-integration:
 # --- Frontend (Vite + React) ---
 # One command: build the blueprint and SDK, install, and serve the app on
 # http://localhost:5173. It opens on Preprod; the network switch in the header
-# moves it to Mainnet. Provider keys come from frontend/.env or the in-app
-# Proof page.
+# moves it to Mainnet. It reads the chain through Leftur's shared connection;
+# a key in frontend/.env or on the in-app Proof page replaces it.
 frontend: build
     @echo '{{BOLD + CYAN}}▶ frontend · Preprod (switchable to Mainnet) · http://localhost:5173{{NORMAL}}'
     @just -f frontend/Justfile run
