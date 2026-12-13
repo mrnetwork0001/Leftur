@@ -812,7 +812,7 @@ async function tokenSmoke(tokenSpec = "tUSD", amount = "1000", minutes = "12") {
     0n,
   );
   const buyerFunds = quantity; // more than any ask on what is left after the partial claim
-  if (held < 2n * quantity + quantity / 100n) {
+  if (process.env.SMOKE_SKIP_FUND !== "yes" && held < 2n * quantity + quantity / 100n) {
     throw new Error(`The wallet holds ${fmt(held, token)}; this run needs about ${fmt(2n * quantity, token)}. Nothing was submitted.`);
   }
 
@@ -841,17 +841,22 @@ async function tokenSmoke(tokenSpec = "tUSD", amount = "1000", minutes = "12") {
   const main = env.network === "mainnet";
   const collateral = main ? 2_000_000n : 5_000_000n;
   const balance = main ? 4_000_000n : 15_000_000n;
-  const fund = await new TxBuilder({ network, provider }).build(
-    [
-      output({ address: seller, value: { lovelace: collateral } }),
-      output({ address: seller, value: { lovelace: balance } }),
-      output({ address: buyer, value: { lovelace: collateral } }),
-      output({ address: buyer, value: { lovelace: balance } }),
-      output({ address: buyer, value: { [token.unit]: buyerFunds } }),
-    ],
-    { payer: wallet },
-  );
-  await send("fund", fund, buyer);
+  // SMOKE_SKIP_FUND=yes reuses helpers an earlier, interrupted run already funded.
+  if (process.env.SMOKE_SKIP_FUND === "yes") {
+    console.log("  · fund skipped: the helper wallets were funded by an earlier run");
+  } else {
+    const fund = await new TxBuilder({ network, provider }).build(
+      [
+        output({ address: seller, value: { lovelace: collateral } }),
+        output({ address: seller, value: { lovelace: balance } }),
+        output({ address: buyer, value: { lovelace: collateral } }),
+        output({ address: buyer, value: { lovelace: balance } }),
+        output({ address: buyer, value: { [token.unit]: buyerFunds } }),
+      ],
+      { payer: wallet },
+    );
+    await send("fund", fund, buyer);
+  }
 
   // 2. The operator opens a stream for the seller.
   const start = await chainTime(provider);
