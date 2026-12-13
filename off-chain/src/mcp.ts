@@ -665,7 +665,7 @@ async function prepare(ctx: Ctx, app: string, a: PrepareArgs) {
       const qt = l.datum.askUnit === unit ? quote(state, Number(ask), Date.now()) : null;
       summary = [
         `Buys the stream for ${show(ask, l.datum.askUnit)} ${tickerOf(l.datum.askUnit)}. The Position NFT comes to the signer in the same transaction.`,
-        `Trade fee ${show(res.fee, l.datum.askUnit)} ${tickerOf(l.datum.askUnit)} to the treasury (paid as at least 1.5 ADA).`,
+        `Trade fee ${show(res.fee, l.datum.askUnit)} ${tickerOf(l.datum.askUnit)} to the treasury${l.datum.askUnit === "lovelace" ? " (paid as at least 1.5 ADA)" : ", with the ledger's minimum ADA alongside"}.`,
         qt ? `The signer receives ${show(BigInt(Math.round(qt.face)), unit)} ${tickerOf(unit)} as it vests until ${iso(state.end)}: a ${pct(qt.discount)}% discount, about ${apyPct(qt.apy)}% APY.` : "",
         `Claim before ${iso(s.datum.recovery)}, after which the sponsor may recover what is unclaimed.`,
       ].filter(Boolean);
