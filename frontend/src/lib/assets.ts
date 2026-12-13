@@ -1,10 +1,11 @@
 // What the connected wallet can lock in a stream: ADA and the fungible native
 // tokens it holds. Shared by the Create form and the Payroll page.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { deserializeAddress } from "@meshsdk/core";
 import { config } from "./config";
 import { decimalsOf, tickerOf, type AssetInfo } from "./streams";
+import { useTokens } from "./tokens";
 import { readWalletBalances, useWallet } from "./wallet";
 
 export const ADA = "lovelace";
@@ -42,6 +43,7 @@ export function useWalletAssets(): WalletAssets {
   const positionPolicy = deployment?.vaultHash;
   const [state, setState] = useState<WalletAssets>({ lovelace: null, tokens: [], loading: false });
   const tick = useTick(WALLET_POLL_MS);
+  const tokenVersion = useTokens();
 
   useEffect(() => {
     if (!provider || !address) {
@@ -56,8 +58,7 @@ export function useWalletAssets(): WalletAssets {
         if (cancelled || !sums) return;
         const tokens = [...sums]
           .filter(([unit, q]) => unit !== ADA && q > 1n && unit.slice(0, 56) !== positionPolicy)
-          .map(([unit, quantity]) => ({ unit, quantity }))
-          .sort((a, b) => tickerOf(a.unit).localeCompare(tickerOf(b.unit)) || a.unit.localeCompare(b.unit));
+          .map(([unit, quantity]) => ({ unit, quantity }));
         setState({ lovelace: sums.get(ADA) ?? 0n, tokens, loading: false });
       })
       // A failed background read keeps the last figures; only a failed first read shows nothing.
@@ -68,7 +69,13 @@ export function useWalletAssets(): WalletAssets {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the connection changes with its address
   }, [provider, address, version, positionPolicy, tick]);
 
-  return state;
+  // Sorted by ticker at render time: a ticker can arrive after the balances.
+  const tokens = useMemo(
+    () => [...state.tokens].sort((a, b) => tickerOf(a.unit).localeCompare(tickerOf(b.unit)) || a.unit.localeCompare(b.unit)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tokenVersion: tickers changed
+    [state.tokens, tokenVersion],
+  );
+  return useMemo(() => ({ ...state, tokens }), [state, tokens]);
 }
 
 export const assetInfoOf = (unit: string): AssetInfo => ({
@@ -94,6 +101,10 @@ export function cleanAmount(text: string, decimals: number): string {
   const [whole = "", ...rest] = text.replace(/[^0-9.]/g, "").split(".");
   return rest.length ? `${whole}.${rest.join("").slice(0, decimals)}` : whole;
 }
+
+/** An amount typed for one asset, kept for another with `decimals`: extra decimal places are cut, not merged. */
+export const fitAmount = (text: string, decimals: number) =>
+  cleanAmount(decimals === 0 ? text.split(".")[0]! : text, decimals);
 
 /** Exact decimal text to base units ("1.5" at 6 decimals is 1500000n). null when it is not a number. */
 export function parseAmount(text: string, decimals: number): bigint | null {
@@ -131,7 +142,7 @@ export const MIN_FEE_OUTPUT = 1_500_000n;
 export const feePaid = (unit: string, fee: bigint) =>
   unit === ADA && fee > 0n && fee < MIN_FEE_OUTPUT ? MIN_FEE_OUTPUT : fee;
 
-/** Smallest amount one stream may lock: 2 ADA, or 1 unit of a token. */
+/** Smallest amount one stream may lock: 2 ADA, or 1 base unit of a token. */
 export const minLock = (unit: string) => (unit === ADA ? 2_000_000n : 1n);
 
 export const addressPrefix = () => (config.testnet ? "addr_test1" : "addr1");

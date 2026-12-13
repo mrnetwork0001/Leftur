@@ -2,9 +2,10 @@
 // joined with its listing when the Position NFT is at the market) or a demo
 // sample, which the UI always labels as such.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { LefturParams, Listing as LiveListing, Stream as LiveStream } from "leftur-off-chain";
 import type { PositionState } from "../components/ui";
+import { tokenMeta, useTokens } from "./tokens";
 import { useWallet } from "./wallet";
 import type { StreamState } from "./yield";
 
@@ -38,19 +39,13 @@ export type StreamView = {
   demo: boolean;
 };
 
-const hexToText = (hex: string) => {
-  try {
-    const t = new TextDecoder("utf-8", { fatal: true }).decode(
-      Uint8Array.from(hex.match(/../g) ?? [], (b) => parseInt(b, 16)),
-    );
-    return /^[\x20-\x7e]+$/.test(t) ? t : hex.slice(0, 8);
-  } catch {
-    return hex.slice(0, 8);
-  }
-};
-
-export const tickerOf = (unit: string) => (unit === "lovelace" ? "ADA" : hexToText(unit.slice(56)));
-export const decimalsOf = (unit: string) => (unit === "lovelace" ? 6 : 0);
+/**
+ * Ticker and decimals as far as they are known now (see ./tokens). A component
+ * that shows them calls useTokens() (useStreams does) so it re-renders when a
+ * token's metadata arrives.
+ */
+export const tickerOf = (unit: string) => tokenMeta(unit).ticker;
+export const decimalsOf = (unit: string) => tokenMeta(unit).decimals;
 const assetInfo = (unit: string): AssetInfo => ({ ticker: tickerOf(unit), decimals: decimalsOf(unit), unit });
 
 export function fromLive(s: LiveStream, l?: LiveListing): StreamView {
@@ -150,6 +145,9 @@ export type StreamsResult = {
 /** Live streams and Settings when a provider and deployment exist, demo samples otherwise. */
 export function useStreams(): StreamsResult {
   const { leftur, live, version } = useWallet();
+  // Views carry ticker and decimals, so they are rebuilt when token metadata arrives.
+  const tokens = useTokens();
+  const [raw, setRaw] = useState<{ streams: LiveStream[]; listings: LiveListing[] } | null>(null);
   const [state, setState] = useState<Omit<StreamsResult, "live">>({
     streams: live ? null : demoStreams,
     params: null,
@@ -159,13 +157,16 @@ export function useStreams(): StreamsResult {
 
   useEffect(() => {
     if (!leftur) {
+      setRaw(null);
       setState({ streams: demoStreams, params: null, error: null, now: Date.now() });
       return;
     }
     let cancelled = false;
     Promise.all([leftur.fetchStreams(), leftur.fetchListings(), leftur.fetchParams()])
       .then(([streams, listings, { params }]) => {
-        if (!cancelled) setState({ streams: joinLive(streams, listings), params, error: null, now: Date.now() });
+        if (cancelled) return;
+        setRaw({ streams, listings });
+        setState({ streams: joinLive(streams, listings), params, error: null, now: Date.now() });
       })
       .catch((e) => {
         if (!cancelled)
@@ -176,7 +177,13 @@ export function useStreams(): StreamsResult {
     };
   }, [leftur, version]);
 
-  return { ...state, live };
+  const streams = useMemo(
+    () => (raw ? joinLive(raw.streams, raw.listings) : state.streams),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tokens: rebuild when ticker or decimals arrive
+    [raw, state.streams, tokens],
+  );
+
+  return { ...state, streams, live };
 }
 
 /** Re-render every `ms` so claimable amounts tick. */
