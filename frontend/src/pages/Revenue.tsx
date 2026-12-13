@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { readActivity, type Activity, type ActivityCache, type ProtocolEvent } from "leftur-off-chain";
 import { Address, Button, ChainLoader, Glass, GlassHead, Notice, PageHeader, Pill, Skeleton, Spinner, Stat, StatGrid } from "../components/ui";
 import { config } from "../lib/config";
@@ -93,6 +93,12 @@ export function Revenue() {
   const sales = activity?.totals.reduce((n, t) => n + t.sales, 0) ?? 0;
   const offers = activity?.totals.reduce((n, t) => n + t.offers, 0) ?? 0;
   const dash = (v: ReactNode) => (activity ? v : loading ? <Skeleton className="mt-2 h-7 w-24" /> : "—");
+  // Ten events a page, newest first.
+  const PAGE = 10;
+  const [page, setPage] = useState(0);
+  const pages = Math.max(1, Math.ceil(events.length / PAGE));
+  const at = Math.min(page, pages - 1);
+  const shown = useMemo(() => events.slice(at * PAGE, at * PAGE + PAGE), [events, at]);
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
   return (
@@ -226,7 +232,7 @@ export function Revenue() {
               </div>
             )}
             <ul className="divide-y divide-white/[0.05]">
-              {events.map((e) => (
+              {shown.map((e) => (
                 <li
                   key={`${e.kind}-${e.txHash}-${e.position}`}
                   className="grid grid-cols-2 items-center gap-x-4 gap-y-3 px-5 py-3.5 md:grid-cols-[1.1fr_1.1fr_1fr_1.2fr_1.2fr]"
@@ -249,6 +255,24 @@ export function Revenue() {
                 </li>
               ))}
             </ul>
+            {pages > 1 && (
+              <div className="flex items-center justify-between gap-3 border-t border-white/[0.06] px-5 py-3">
+                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-mute">
+                  {at * PAGE + 1}–{Math.min(events.length, at * PAGE + PAGE)} of {events.length}
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="secondary" disabled={at === 0} onClick={() => setPage(at - 1)}>
+                    ← Newer
+                  </Button>
+                  <span className="font-mono text-[11px] text-mute">
+                    {at + 1} / {pages}
+                  </span>
+                  <Button size="sm" variant="secondary" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>
+                    Older →
+                  </Button>
+                </div>
+              </div>
+            )}
             {events.length > 0 && (
               <p className="border-t border-white/[0.06] px-5 py-3.5 text-xs leading-relaxed text-mute">
                 The fee column is the protocol fee. A small ADA fee arrives as a 1.5 ADA output, because the ledger
