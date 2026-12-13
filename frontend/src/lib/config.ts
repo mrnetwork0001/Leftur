@@ -85,6 +85,28 @@ export function saveProviderSettings(s: ProviderSettings) {
   localStorage.setItem(overrideKey, JSON.stringify(s));
 }
 
+/** True when this browser saved its own provider settings for this network. */
+export function hasOwnProviderSettings(): boolean {
+  try {
+    return localStorage.getItem(overrideKey) !== null || (network === "preprod" && localStorage.getItem("leftur.provider") !== null);
+  } catch {
+    return false;
+  }
+}
+
+/** True when the build ships a provider (Leftur's shared key), so a visitor needs no key of their own. */
+export const hasDefaultProvider = Boolean(config.blockfrostUrl || (config.provider === "koios" ? config.koiosKey : config.blockfrostKey));
+
+/** Forget this browser's own settings and go back to the build's default provider. */
+export function clearProviderSettings() {
+  try {
+    localStorage.removeItem(overrideKey);
+    if (network === "preprod") localStorage.removeItem("leftur.provider");
+  } catch {
+    // no storage: nothing was saved
+  }
+}
+
 /** A Blockfrost project id names its network in its prefix; flag a key for the wrong one. */
 export function keyNetworkMismatch(s: ProviderSettings): string | null {
   if (s.provider !== "blockfrost") return null;

@@ -8,7 +8,7 @@ import {
   type TxWallet,
 } from "@meshsdk/core";
 import { blockfrostAt, LefturContract, type SettingsRef } from "leftur-off-chain";
-import { config, loadProviderSettings, saveProviderSettings, type ProviderSettings } from "./config";
+import { clearProviderSettings, config, loadProviderSettings, saveProviderSettings, type ProviderSettings } from "./config";
 import { deployment, type Deployment } from "./deployment";
 
 // Everything the app needs to talk to the selected network (Preprod or
@@ -69,6 +69,8 @@ type Ctx = {
   provider: Provider | null;
   providerSettings: ProviderSettings;
   setProviderSettings(s: ProviderSettings): void;
+  /** Drop this browser's own key and use the default (Leftur's shared key). */
+  resetProviderSettings(): void;
   deployment: Deployment | null;
   /** Deployment + provider key present: real chain data and transactions. */
   live: boolean;
@@ -275,6 +277,11 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setProviderSettings: (s) => {
       saveProviderSettings(s);
       setPS(s);
+      setConnection({ kind: "none" });
+    },
+    resetProviderSettings: () => {
+      clearProviderSettings();
+      setPS(loadProviderSettings());
       setConnection({ kind: "none" });
     },
     deployment,

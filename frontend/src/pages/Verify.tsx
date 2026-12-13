@@ -13,7 +13,7 @@ import {
   Segmented,
   Spinner,
 } from "../components/ui";
-import { config, explorer, keyNetworkMismatch, type ProviderKind } from "../lib/config";
+import { config, explorer, hasDefaultProvider, hasOwnProviderSettings, keyNetworkMismatch, type ProviderKind } from "../lib/config";
 import { useStreams } from "../lib/streams";
 import { useWallet } from "../lib/wallet";
 
@@ -130,12 +130,28 @@ const LIFECYCLE: [string, string][] = [
 ];
 
 export function Verify() {
-  const { deployment, providerSettings, setProviderSettings, live } = useWallet();
+  const { deployment, providerSettings, setProviderSettings, resetProviderSettings, live } = useWallet();
   const { streams, params, error } = useStreams();
-  const [provider, setProvider] = useState<ProviderKind>(providerSettings.provider);
-  const [key, setKey] = useState(providerSettings.key);
-  const [apiKey, setApiKey] = useState(providerSettings.apiKey ?? "");
+  // Leftur's own key is the default. A visitor can save their own, kept in this browser only;
+  // the form starts empty so the shared key is never shown in it.
+  const [own, setOwn] = useState(hasOwnProviderSettings);
+  const [editing, setEditing] = useState(!hasDefaultProvider && !hasOwnProviderSettings());
+  const [provider, setProvider] = useState<ProviderKind>(own ? providerSettings.provider : "blockfrost");
+  const [key, setKey] = useState(own ? providerSettings.key : "");
+  const [apiKey, setApiKey] = useState(own ? (providerSettings.apiKey ?? "") : "");
   const [saved, setSaved] = useState(false);
+  const ownLabel =
+    providerSettings.provider === "koios"
+      ? "Koios"
+      : providerSettings.provider === "url"
+        ? (() => {
+            try {
+              return new URL(providerSettings.key).host;
+            } catch {
+              return "your endpoint";
+            }
+          })()
+        : "Blockfrost";
   const d = deployment;
   const txs = d?.txs ?? {};
 
@@ -226,9 +242,50 @@ export function Verify() {
           <Glass lit className="overflow-hidden">
             <GlassHead title="Chain provider" right={live ? <Pill tone="live">connected</Pill> : <Pill>not set</Pill>} />
             <div className="p-5">
-              <p className="text-sm leading-relaxed text-dim">
-                Bring your own free key. It stays in this browser's local storage and is only sent to that provider.
-              </p>
+              {!editing && !own && hasDefaultProvider && (
+                <>
+                  <p className="text-sm leading-relaxed text-dim">
+                    Using <span className="text-paper">Leftur's shared key</span>. Nothing to set up. You can use your own
+                    free key instead; it stays in this browser and is only sent to that provider.
+                  </p>
+                  <Button className="mt-4 w-full" variant="secondary" onClick={() => setEditing(true)}>
+                    Use your own key
+                  </Button>
+                </>
+              )}
+              {!editing && own && (
+                <>
+                  <p className="text-sm leading-relaxed text-dim">
+                    Using <span className="text-paper">your own key</span> ({ownLabel}), saved in this browser only.
+                  </p>
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    <Button variant="secondary" onClick={() => setEditing(true)}>
+                      Change
+                    </Button>
+                    {hasDefaultProvider && (
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          resetProviderSettings();
+                          setOwn(false);
+                          setKey("");
+                          setApiKey("");
+                          setProvider("blockfrost");
+                        }}
+                      >
+                        Back to Leftur's key
+                      </Button>
+                    )}
+                  </div>
+                </>
+              )}
+              {editing && (
+                <>
+                  <p className="text-sm leading-relaxed text-dim">
+                    {hasDefaultProvider
+                      ? "Your own free key. It stays in this browser's local storage and is only sent to that provider."
+                      : "Bring your own free key. It stays in this browser's local storage and is only sent to that provider."}
+                  </p>
               <div className="mt-5">
                 <Segmented<ProviderKind>
                   value={provider}
@@ -276,13 +333,27 @@ export function Verify() {
               )}
               <Button
                 className="mt-3 w-full"
+                disabled={!key.trim()}
                 onClick={() => {
                   setProviderSettings({ provider, key: key.trim(), apiKey: provider === "url" ? apiKey.trim() : undefined });
                   setSaved(true);
+                  setOwn(true);
+                  setEditing(false);
                 }}
               >
                 {saved ? "Saved" : "Save provider"}
               </Button>
+                  {hasDefaultProvider && (
+                    <button
+                      type="button"
+                      onClick={() => setEditing(false)}
+                      className="mt-2 w-full text-center text-xs text-mute hover:text-paper"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </>
+              )}
               <p className="mt-3 text-xs text-mute">
                 Free keys:{" "}
                 <a href="https://blockfrost.io" target="_blank" rel="noreferrer" className="text-azure hover:underline">
