@@ -28,6 +28,7 @@ import {
 } from "./leftur.js";
 import { claimable, feeOf, quote, requiredRemainder, vestedQuantity } from "./pricing.js";
 import { chainTime } from "./settings.js";
+import { ADA_INFO, fallbackInfo, knownTokens, parseAssetResponse, type TokenInfo } from "./tokens.js";
 
 export type McpNetwork = "preprod" | "mainnet";
 
@@ -66,19 +67,34 @@ const DAY = 86_400_000;
 
 // ---------------------------------------------------------------- formats ---
 
-const hexToText = (hex: string) => {
-  try {
-    const t = new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(hex.match(/../g) ?? [], (b) => parseInt(b, 16)));
-    return /^[\x20-\x7e]+$/.test(t) ? t : hex.slice(0, 8);
-  } catch {
-    return hex.slice(0, 8);
-  }
+/**
+ * Ticker and decimals of every token seen, filled by Ctx.loadTokens before a
+ * tool formats amounts. Units are policy + name, so one map serves both networks.
+ */
+const tokenInfo = new Map<string, TokenInfo>();
+const infoOf = (unit: string): TokenInfo => (unit === "lovelace" ? ADA_INFO : (tokenInfo.get(unit) ?? fallbackInfo(unit)));
+const tickerOf = (unit: string) => infoOf(unit).ticker;
+/** An amount in display units: ADA with 6 decimals, a token with its own (from its metadata; 0 when it has none). */
+const show = (amount: bigint, unit: string): number => {
+  const d = infoOf(unit).decimals;
+  return d === 0 ? Number(amount) : Number(amount) / 10 ** d;
 };
-const tickerOf = (unit: string) => (unit === "lovelace" ? "ADA" : hexToText(unit.slice(56)));
-/** An amount in display units: ADA with 6 decimals, other tokens as whole units. */
-const show = (amount: bigint, unit: string): number => (unit === "lovelace" ? Number(amount) / 1e6 : Number(amount));
 /** A display amount back to base units. */
-const toBase = (value: number, unit: string): bigint => (unit === "lovelace" ? BigInt(Math.round(value * 1e6)) : BigInt(Math.round(value)));
+const toBase = (value: number, unit: string): bigint => BigInt(Math.round(value * 10 ** infoOf(unit).decimals));
+/**
+ * What an agent needs to read a token amount: its unit, decimals, and whether it
+ * is a stablecoin. Nothing for ADA, so ADA output stays as it was.
+ */
+const assetFields = (unit: string, prefix = ""): Record<string, string | number | boolean> => {
+  if (unit === "lovelace") return {};
+  const i = infoOf(unit);
+  return {
+    [`${prefix}asset_unit`]: unit,
+    [`${prefix}decimals`]: i.decimals,
+    ...(i.stablecoin ? { [`${prefix}stablecoin`]: true } : {}),
+    ...(i.test ? { [`${prefix}test_token`]: true } : {}),
+  };
+};
 const pct = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 1000) / 10);
 /** An APY in percent; above 10,000% (a big discount with little time left) it says so instead of a meaningless number. */
 const apyPct = (x: number | null | undefined): number | string | null => (x != null && x > 100 ? "above 10000" : pct(x));
@@ -135,6 +151,23 @@ function makeContext(options: LefturMcpOptions) {
     return p;
   };
 
+  /** Read ticker and decimals of every unit not yet known: built-in stablecoins first, then GET /assets/<unit>. */
+  const loadTokens = async (network: McpNetwork, units: Iterable<string>): Promise<void> => {
+    const known = knownTokens(network, bundledDeployments[network]?.testStablecoin);
+    const todo = [...new Set(units)].filter((u) => u !== "lovelace" && !tokenInfo.has(u));
+    await Promise.all(
+      todo.map(async (unit) => {
+        const k = known.get(unit);
+        if (k) return void tokenInfo.set(unit, k);
+        try {
+          tokenInfo.set(unit, parseAssetResponse(unit, await provider(network).get(`assets/${unit}`)));
+        } catch {
+          // Unknown to the provider (404) or unreachable: the asset name and 0 decimals, retried on a later call.
+        }
+      }),
+    );
+  };
+
   const contract = (network: McpNetwork, wallet?: string) =>
     new LefturContract({ provider: provider(network), network, networkId: NETWORKS[network].id, settings: settingsRef(network), wallet });
 
@@ -144,14 +177,21 @@ function makeContext(options: LefturMcpOptions) {
     if (hit && Date.now() - hit.at < 8_000) return hit.value;
     const c = contract(network);
     const value = Promise.all([c.fetchParams(), c.fetchStreams(), c.fetchListings(), c.fetchOffers()]).then(
-      ([{ params }, streams, listings, offers]) => ({ at: Date.now(), params, streams, listings, offers }),
+      async ([{ params }, streams, listings, offers]) => {
+        await loadTokens(network, [
+          ...streams.flatMap((s) => s.datum.bundle.map((b) => b.unit)),
+          ...listings.map((l) => l.datum.askUnit),
+          ...offers.map((o) => o.datum.offerUnit),
+        ]);
+        return { at: Date.now(), params, streams, listings, offers };
+      },
     );
     value.catch(() => snapshots.delete(network));
     snapshots.set(network, { at: Date.now(), value });
     return value;
   };
 
-  return { deployment, provider, contract, snapshot };
+  return { deployment, provider, contract, snapshot, loadTokens };
 }
 
 type Ctx = ReturnType<typeof makeContext>;
@@ -195,6 +235,7 @@ function summarize(snap: Snapshot, s: Stream, now: number, appUrl: string, netwo
     sale = {
       ask: show(ask, listing.datum.askUnit),
       ask_asset: tickerOf(listing.datum.askUnit),
+      ...assetFields(listing.datum.askUnit, "ask_"),
       seller: listing.datum.seller,
       expires: listing.datum.expiry ? iso(listing.datum.expiry) : null,
       discount_pct: q ? pct(q.discount) : null,
@@ -209,6 +250,7 @@ function summarize(snap: Snapshot, s: Stream, now: number, appUrl: string, netwo
     position: s.datum.position,
     unit: s.unit,
     asset: tickerOf(unit),
+    ...assetFields(unit),
     status: listing ? "for_sale" : now >= state.end ? "fully_vested" : now < state.start ? "not_started" : "vesting",
     total: show(state.total, unit),
     still_in_vault: show(state.locked, unit),
@@ -219,7 +261,7 @@ function summarize(snap: Snapshot, s: Stream, now: number, appUrl: string, netwo
     ends: iso(state.end),
     sponsor_can_recover_after: iso(s.datum.recovery),
     for_sale: sale,
-    offers: { count: offers.length, best: best ? { amount: show(best.datum.offerAmount, best.datum.offerUnit), asset: tickerOf(best.datum.offerUnit) } : null },
+    offers: { count: offers.length, best: best ? { amount: show(best.datum.offerAmount, best.datum.offerUnit), asset: tickerOf(best.datum.offerUnit), ...assetFields(best.datum.offerUnit) } : null },
     app_url: `${appUrl}/stream/${s.unit}?network=${network}`,
   };
 }
@@ -231,6 +273,7 @@ function offerView(o: Offer) {
     bidder: o.datum.bidder,
     amount: show(o.datum.offerAmount, o.datum.offerUnit),
     asset: tickerOf(o.datum.offerUnit),
+    ...assetFields(o.datum.offerUnit),
     expires: o.datum.expiry ? iso(o.datum.expiry) : null,
   };
 }
@@ -255,6 +298,8 @@ const INSTRUCTIONS = `Leftur is a market for linear vesting streams on Cardano. 
 Networks: "preprod" uses test ADA; "mainnet" uses real ADA. Default to preprod unless the person asks for mainnet, and say which network you used.
 
 You never hold keys and nothing you do moves funds by itself. The prepare_transaction tool returns an unsigned transaction and an app link. The person must open the link (or sign the transaction in their own wallet) for anything to happen. Never say a transaction was made, bought, listed or claimed until the person confirms they signed it. Before preparing a mainnet transaction, state the amounts and fees and ask the person to confirm.
+
+Amounts are in display units: ADA, or a token with its decimals applied (100 USDM, not 100000000). Token results carry asset_unit and decimals; stablecoin: true marks a known USD stablecoin, and test_token: true marks a test token that is worth nothing.
 
 Fees: 0.25% to create a stream, 0.5% on each sale or accepted offer, read live from the protocol's on-chain Settings. A fee paid in ADA is sent as at least 1.5 ADA (a Cardano output minimum), so on small amounts that floor applies. About 1.2 to 1.8 ADA travels with each Position NFT and moves with it. Streams have a recovery date (by default 90 days after the end) after which the sponsor may take back anything unclaimed: holders and buyers should claim before it.`;
 
@@ -352,7 +397,7 @@ export function createLefturMcp(options: LefturMcpOptions): McpServer {
     {
       title: "Price a stream",
       description: "What a buyer gets for a given price: face value (claimable now plus still to vest), discount, the implied fixed APY, the trade fee and what the seller receives. Use it to judge a listing or to suggest an ask or an offer.",
-      inputSchema: { network, position, price: z.number().positive().describe("Price in the stream's asset (ADA for an ADA stream)") },
+      inputSchema: { network, position, price: z.number().positive().describe("Price in the stream's asset, in display units (ADA for an ADA stream; for a token, its decimals applied)") },
       annotations: ro,
     },
     tool(async ({ network, position, price }: { network: McpNetwork; position: string; price: number }) => {
@@ -366,6 +411,7 @@ export function createLefturMcp(options: LefturMcpOptions): McpServer {
       return {
         position: s.datum.position,
         asset: tickerOf(unit),
+        ...assetFields(unit),
         price,
         face_value: show(BigInt(Math.round(q.face)), unit),
         claimable_at_once: show(claimable(state, now), unit),
@@ -427,12 +473,14 @@ export function createLefturMcp(options: LefturMcpOptions): McpServer {
     tool(async ({ network, limit }: { network: McpNetwork; limit: number }) => {
       const p = ctx.provider(network);
       const activity = await readActivity(ctx.contract(network), p, { network, listTxs: txLister(p) });
+      await ctx.loadTokens(network, [...activity.totals.map((t) => t.unit), ...activity.events.map((e) => e.unit)]);
       return {
         network,
         treasury: activity.params.treasury,
         transactions_read: activity.scanned,
         totals: activity.totals.map((t) => ({
           asset: tickerOf(t.unit),
+          ...assetFields(t.unit),
           streams_created: t.creates,
           sales: t.sales,
           offers_accepted: t.offers,
@@ -450,6 +498,7 @@ export function createLefturMcp(options: LefturMcpOptions): McpServer {
           fee: show(e.fee, e.unit),
           treasury_received: show(e.received, e.unit),
           asset: tickerOf(e.unit),
+          ...assetFields(e.unit),
           tx: `${NETWORKS[network].explorer}/transaction/${e.txHash}`,
         })),
         app_url: `${app}/revenue?network=${network}`,
