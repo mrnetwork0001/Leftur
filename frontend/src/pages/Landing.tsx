@@ -136,8 +136,16 @@ const FAQ: [string, ReactNode][] = [
     "Every attack in the threat model has a test that proves the validator refuses it, listed in SECURITY.md, and the Attack lab lets you try them yourself against a live listing. Preprod is the default; on Mainnet, only use amounts you can afford to lose.",
   ],
   [
-    "Do I need a wallet extension?",
-    "Not on Preprod: pick Burner wallet to generate a key in your browser, then fund it from the public faucet. On Mainnet the burner is switched off; use Lace, Eternl, Vespr, Typhon or Yoroi.",
+    "Can I sell only part of a stream?",
+    "Yes. Split it first: the position becomes two on the same schedule, in the shares you choose. List one and keep claiming the other.",
+  ],
+  [
+    "What happens to the ADA that sits with the NFT?",
+    "Every Cardano output must hold some ADA, so about 1.3 to 1.7 ADA travels with each Position NFT. When you list, that ADA is a deposit and comes back to you with the payment, or when you cancel. When a sale or an accepted offer moves the NFT, its ADA moves with it.",
+  ],
+  [
+    "Which wallets work?",
+    "Any CIP-30 Cardano wallet the browser has, found automatically: Lace, Eternl, Vespr, Typhon, Yoroi and others. On a phone, open the site in your wallet's own dApp browser. On Preprod you can also pick Burner wallet, which makes a key in your browser for test ADA from the faucet. The burner is switched off on Mainnet.",
   ],
 ];
 
@@ -441,8 +449,11 @@ export function Landing() {
             <ul className="ticks mt-5 space-y-3 text-sm text-dim" data-rv="ticks">
               {[
                 "Create, claim, list, cancel, buy and final claim with burn, from this app or the CLI",
+                "Any CIP-30 wallet: Lace, Eternl, Vespr, Typhon, Yoroi and others, or a burner on Preprod",
+                "A live view of every position: what has vested ticks up by the second",
+                "Every on-chain action shows its progress, its hash and an explorer link",
                 "Payroll: one transaction opens a stream for every recipient",
-                "Partial sales: split a position in two and list one half",
+                "Partial sales: split a position in two and list one part",
                 "Offers: bid on any position; the holder accepts in one transaction",
                 "Streams in ADA or any native token your wallet holds",
                 "Every Position NFT shows up in wallets as a certificate",
