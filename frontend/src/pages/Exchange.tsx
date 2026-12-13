@@ -168,7 +168,7 @@ export function Exchange() {
                   <StatePill state={v.state} />
                 </Cell>
                 <Cell label="Locked" right>
-                  {fmtAmount(s.locked, v.asset.decimals, v.asset.unit === "lovelace" ? 0 : Math.min(2, v.asset.decimals))} {v.asset.ticker !== "ADA" && v.asset.ticker}
+                  {fmtAmount(s.locked, v.asset.decimals, Math.min(2, v.asset.decimals))} {v.asset.ticker !== "ADA" && v.asset.ticker}
                 </Cell>
                 <Cell label="Vested" right>
                   <div className="ml-auto w-full max-w-[120px]">
@@ -177,7 +177,7 @@ export function Exchange() {
                   </div>
                 </Cell>
                 <Cell label="Ask" right>
-                  {v.listing ? `${fmtAmount(v.listing.ask.amount, v.listing.ask.decimals, v.listing.ask.unit === "lovelace" ? 0 : Math.min(2, v.listing.ask.decimals))}${v.listing.ask.ticker !== "ADA" ? ` ${v.listing.ask.ticker}` : ""}` : <span className="text-faint">—</span>}
+                  {v.listing ? `${fmtAmount(v.listing.ask.amount, v.listing.ask.decimals, Math.min(2, v.listing.ask.decimals))}${v.listing.ask.ticker !== "ADA" ? ` ${v.listing.ask.ticker}` : ""}` : <span className="text-faint">—</span>}
                 </Cell>
                 <Cell label="Discount" right>
                   {q ? fmtPct(q.discountPct) : <span className="text-faint">—</span>}
