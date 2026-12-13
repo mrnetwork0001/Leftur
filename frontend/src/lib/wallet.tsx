@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   BlockfrostProvider,
   type Cip30WalletApi,
@@ -17,7 +17,13 @@ import { deployment, type Deployment } from "./deployment";
 // extension, or an in-browser burner on Preprod only) and a LefturContract
 // bound to them.
 
-type Cip30Wallet = { name?: string; icon?: string; apiVersion?: string; enable(): Promise<Cip30WalletApi> };
+type Cip30Wallet = {
+  name?: string;
+  icon?: string;
+  apiVersion?: string;
+  enable(): Promise<Cip30WalletApi>;
+  isEnabled?(): Promise<boolean>;
+};
 
 // Any CIP-30 wallet, not a fixed list: every entry of `window.cardano` that can be enabled is
 // one, whatever it calls itself. A few wallets inject under their own global instead (the keys
@@ -81,6 +87,8 @@ const C = createContext<Ctx | null>(null);
 const BURNER_KEY = "leftur.burner.mnemonic";
 // Set while the burner is the linked wallet, so a page reload links it again.
 const BURNER_LINKED_KEY = "leftur.burner.linked";
+// The browser wallet last linked here, so a reload can link it again without a prompt.
+const CIP30_LINKED_KEY = "leftur.cip30.linked";
 
 function discover(): InstalledWallet[] {
   const seen = new Set<Cip30Wallet>();
@@ -152,11 +160,11 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, [provider, txWallet]);
 
   const connect = useCallback(
-    async (id: string) => {
+    async (id: string, silent = false) => {
       const w = injected()[id];
       if (!w) return;
       setConnecting(true);
-      setError(null);
+      if (!silent) setError(null);
       try {
         const api = await w.enable();
         if ((await api.getNetworkId()) !== config.networkId) {
@@ -167,8 +175,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         const { changeAddress } = await builder.readPayer(api);
         setConnection({ kind: "cip30", id, name: w.name || id, icon: w.icon ?? "", address: changeAddress, api });
         localStorage.removeItem(BURNER_LINKED_KEY);
+        localStorage.setItem(CIP30_LINKED_KEY, id);
       } catch (e) {
-        setError(e instanceof Error ? e.message : String(e));
+        if (silent) localStorage.removeItem(CIP30_LINKED_KEY);
+        else setError(e instanceof Error ? e.message : String(e));
       } finally {
         setConnecting(false);
       }
@@ -201,6 +211,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     await wallet.init();
     setConnection({ kind: "burner", address: await wallet.getChangeAddress(), wallet });
     localStorage.setItem(BURNER_LINKED_KEY, "1");
+    localStorage.removeItem(CIP30_LINKED_KEY);
   }, [provider]);
 
   // A reload forgets the linked wallet. The burner needs no approval, so link it again.
@@ -210,6 +221,34 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     }
     // Only on load and when the provider changes: a manual disconnect must stay disconnected.
   }, [provider]);
+
+  // A browser wallet that already approved this site is linked again on reload, without a
+  // prompt. Wallets inject themselves late, so look a few times. If the wallet no longer
+  // approves the site, nothing is asked: the user connects again from the button.
+  const linkedOnce = useRef(false);
+  useEffect(() => {
+    const id = localStorage.getItem(CIP30_LINKED_KEY);
+    if (!id || linkedOnce.current || connection.kind !== "none") return;
+    let stopped = false;
+    const timers = [0, 300, 1_000, 2_500, 5_000].map((ms) =>
+      setTimeout(async () => {
+        if (stopped || linkedOnce.current) return;
+        const w = injected()[id];
+        if (!w) return;
+        linkedOnce.current = true;
+        try {
+          if (w.isEnabled && !(await w.isEnabled())) return;
+        } catch {
+          return;
+        }
+        if (!stopped) void connect(id, true);
+      }, ms),
+    );
+    return () => {
+      stopped = true;
+      timers.forEach(clearTimeout);
+    };
+  }, [connect]);
 
   // The chain moves without this page: a wallet can spend elsewhere, someone else can buy a
   // listing. Read again when the tab is looked at, and every 20 seconds while it is in view.
@@ -247,6 +286,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     useBurner,
     disconnect: () => {
       localStorage.removeItem(BURNER_LINKED_KEY);
+      localStorage.removeItem(CIP30_LINKED_KEY);
       setConnection({ kind: "none" });
     },
   };
