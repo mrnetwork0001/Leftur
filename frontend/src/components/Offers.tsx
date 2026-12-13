@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { intent } from "../lib/intent";
 import { Link } from "react-router-dom";
 import { chainTime } from "leftur-off-chain";
 import { Button, Field, Glass, GlassHead, Notice, Pill, inputCls } from "./ui";
@@ -160,8 +161,8 @@ function OfferRow({
 export function MakeOfferForm({ view, now }: { view: StreamView; now: number }) {
   const { leftur, provider } = useWallet();
   const { state, run } = useTx();
-  const [amount, setAmount] = useState("");
-  const [days, setDays] = useState("3");
+  const [amount, setAmount] = useState(() => (intent().action === "offer" ? intent().amount : ""));
+  const [days, setDays] = useState(() => (intent().action === "offer" && intent().days ? intent().days : "3"));
   const n = Number(amount);
   const lovelace = amount && Number.isFinite(n) ? BigInt(Math.round(n * 1_000_000)) : 0n;
   const adaStream = view.asset.unit === "lovelace";

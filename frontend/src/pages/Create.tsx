@@ -20,6 +20,7 @@ import {
 import type { StreamView } from "../lib/streams";
 import { useWallet } from "../lib/wallet";
 import { config } from "../lib/config";
+import { intent } from "../lib/intent";
 
 const DAY = 86_400_000;
 
@@ -31,20 +32,31 @@ function toLocalInput(ms: number) {
 type Preset = "10m" | "30d" | "6mo" | "1y";
 const PRESETS: Record<Preset, number> = { "10m": 10 * 60_000, "30d": 30 * DAY, "6mo": 182 * DAY, "1y": 365 * DAY };
 
+/** The duration a shared link asks for: a preset when it matches one, otherwise its own length. */
+function linkedDuration(): { preset: Preset; span: number } {
+  const { minutes, days } = intent();
+  const span = minutes ? Number(minutes) * 60_000 : days ? Number(days) * DAY : 0;
+  if (!span) return { preset: "10m", span: PRESETS["10m"] };
+  const match = (Object.keys(PRESETS) as Preset[]).find((p) => PRESETS[p] === span);
+  // No preset matches: none is highlighted, and the dates carry the length.
+  return { preset: match ?? ("custom" as Preset), span };
+}
+
 export function Create() {
   const { connection, leftur, live, deployment } = useWallet();
   const { state, run } = useTx();
-  const [recipient, setRecipient] = useState("");
-  const [amount, setAmount] = useState("20");
+  const [linked] = useState(linkedDuration);
+  const [recipient, setRecipient] = useState(() => intent().recipient);
+  const [amount, setAmount] = useState(() => intent().amount || "20");
   const assets = useWalletAssets();
   const [picked, setPicked] = useState(ADA);
   // A token that left the wallet (other account, spent) falls back to ADA.
   const unit = heldOrAda(picked, assets);
   const asset = assetInfoOf(unit);
   const isAda = unit === ADA;
-  const [preset, setPreset] = useState<Preset>("10m");
+  const [preset, setPreset] = useState<Preset>(linked.preset);
   const [start, setStart] = useState(() => toLocalInput(Date.now() + 2 * 60_000));
-  const [end, setEnd] = useState(() => toLocalInput(Date.now() + 12 * 60_000));
+  const [end, setEnd] = useState(() => toLocalInput(Date.now() + 2 * 60_000 + linked.span));
 
   const choose = (p: Preset) => {
     setPreset(p);

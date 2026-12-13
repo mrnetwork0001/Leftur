@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { intent } from "../lib/intent";
 import { Link, useParams } from "react-router-dom";
 import { LivePosition } from "../components/LivePosition";
 import { OffersPanel, type OfferRole } from "../components/Offers";
@@ -40,6 +41,15 @@ export function StreamPage() {
   const [buying, setBuying] = useState<StreamView | null>(null);
 
   const view = id.startsWith("demo-") ? findDemo(id) : streams?.find((s) => s.id === id);
+
+  // A shared link with ?action=buy opens the buy dialog once the listing is read.
+  const [linked] = useState(intent);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || linked.action !== "buy" || !view || view.state !== "listed" || view.demo) return;
+    opened.current = true;
+    setBuying(view);
+  }, [linked, view]);
 
   if (!view) {
     const parts = streams !== null ? recallSplit(id) : null;
@@ -147,7 +157,7 @@ export function StreamPage() {
                     </div>
                   )}
                   {now < s.end && (
-                    <details className="group border-t border-white/[0.06] pt-5">
+                    <details className="group border-t border-white/[0.06] pt-5" open={linked.action === "split" || undefined}>
                       <summary className="label cursor-pointer list-none hover:text-paper">
                         <span className="text-azure group-open:hidden">+ </span>
                         <span className="hidden text-azure group-open:inline">− </span>

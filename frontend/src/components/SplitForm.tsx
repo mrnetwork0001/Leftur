@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { intent } from "../lib/intent";
 import { Link } from "react-router-dom";
 import { Button, inputCls } from "./ui";
 import { TxStatus, useTx } from "./TxStatus";
@@ -59,7 +60,12 @@ export function splitParts(total: bigint, locked: bigint, pct: number) {
 export function SplitForm({ view }: { view: StreamView }) {
   const { leftur } = useWallet();
   const { state, run } = useTx();
-  const [pct, setPct] = useState(50);
+  // A shared link may ask for the first part's total; as a share of the stream it sets the slider.
+  const [pct, setPct] = useState(() => {
+    const { action, amount } = intent();
+    const total = Number(view.stream.total) / 10 ** view.asset.decimals;
+    return action === "split" && amount && total > 0 ? Math.min(99, Math.max(1, Math.round((Number(amount) / total) * 100))) : 50;
+  });
   const [done, setDone] = useState<[string, string] | null>(null);
   const s = view.stream;
   const dec = view.asset.decimals;

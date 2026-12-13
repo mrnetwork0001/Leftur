@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { intent } from "../lib/intent";
 import { chainTime } from "leftur-off-chain";
 import { Button, Field, inputCls } from "./ui";
 import { TxStatus, inFlight, useTx } from "./TxStatus";
@@ -42,8 +43,8 @@ export function ClaimButton({ view, now, className = "" }: { view: StreamView; n
 export function ListForm({ view, now }: { view: StreamView; now: number }) {
   const { leftur, provider } = useWallet();
   const { state, run } = useTx();
-  const [ask, setAsk] = useState("");
-  const [days, setDays] = useState("");
+  const [ask, setAsk] = useState(() => (intent().action === "list" ? intent().amount : ""));
+  const [days, setDays] = useState(() => (intent().action === "list" ? intent().days : ""));
   const dec = view.asset.decimals;
   const askUnits = ask ? BigInt(Math.round(Number(ask) * 10 ** dec)) : 0n;
   const q = askUnits > 0n ? quote(view.stream, Number(askUnits), now) : null;
