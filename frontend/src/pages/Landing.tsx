@@ -177,8 +177,8 @@ export function Landing() {
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="grid-bg pointer-events-none absolute inset-0" />
-        <div className="relative mx-auto grid max-w-page items-center gap-14 px-5 pb-16 pt-14 md:pt-20 lg:grid-cols-[1.05fr_1fr]">
-          <div className="animate-rise">
+        <div className="relative mx-auto grid max-w-page grid-cols-1 items-center gap-14 px-5 pb-16 pt-14 md:pt-20 lg:grid-cols-[1.05fr_1fr]">
+          <div className="min-w-0 animate-rise">
             <Display as="h1" className="text-[clamp(46px,7vw,96px)] leading-[0.95]" accent="left to vest.">
               Sell what's
             </Display>
