@@ -536,6 +536,50 @@ export class LefturContract {
   }
 
   /**
+   * The wallet, once its view of its own UTxOs agrees with the chain. Right after a
+   * transaction a browser wallet can still list outputs that transaction spent; a build
+   * that picks one is refused by the ledger. So any UTxO the wallet lists at its change
+   * address that the chain no longer has is checked: if its transaction is on chain, the
+   * output was spent and the wallet is behind, and we ask it again for up to `waitMs`.
+   * (An output whose transaction the provider has not indexed yet is the provider being
+   * behind, not the wallet, and is fine to use.)
+   */
+  private async syncedWallet(waitMs = 45_000): Promise<TxWallet | string> {
+    const wallet = this.requireWallet();
+    if (typeof wallet === "string") return wallet; // read from the provider itself
+    const deadline = Date.now() + waitMs;
+    for (;;) {
+      const payer = await this.builder.readPayer(wallet);
+      let onChain: Set<string>;
+      try {
+        onChain = new Set(
+          (await this.provider.fetchAddressUTxOs(payer.changeAddress)).map((u) => `${u.input.txHash}#${u.input.outputIndex}`),
+        );
+      } catch {
+        return wallet; // cannot check: build as before
+      }
+      const missing = payer.utxos.filter((u) => u.address === payer.changeAddress && !onChain.has(`${u.txHash}#${u.outputIndex}`));
+      let spent = false;
+      for (const u of missing) {
+        try {
+          await this.provider.fetchTxInfo(u.txHash);
+          spent = true; // its transaction is on chain, the output is not: spent
+          break;
+        } catch {
+          // the provider does not know the transaction yet: it is behind, not the wallet
+        }
+      }
+      if (!spent) return wallet;
+      if (Date.now() > deadline) {
+        throw new Error(
+          "Your wallet still lists funds that an earlier transaction already spent. Wait a few seconds for it to catch up, then try again.",
+        );
+      }
+      await new Promise((r) => setTimeout(r, 3_000));
+    }
+  }
+
+  /**
    * The wallet's UTxOs with the one holding `unit`. A browser wallet's own view can trail the
    * chain by a block or two, so a Position NFT that was just minted, bought or split can be
    * on chain before the wallet lists it. When the chain already shows the NFT at the wallet's
@@ -673,7 +717,7 @@ export class LefturContract {
    * UTxO, and pay the creation fee to the treasury.
    */
   async createStream(input: CreateStreamInput): Promise<{ built: BuiltTx; position: string; unit: string }> {
-    const wallet = this.requireWallet();
+    const wallet = await this.syncedWallet();
     const { utxos, changeAddress } = await this.builder.readPayer(wallet);
     const seed = utxos.find((u) => u.outputIndex < 256);
     if (!seed) throw new Error("No usable UTxO in the wallet to seed the Position NFT");
@@ -747,7 +791,7 @@ export class LefturContract {
   async createStreams(
     inputs: CreateStreamInput[],
   ): Promise<{ built: BuiltTx; positions: string[]; units: string[] }> {
-    const wallet = this.requireWallet();
+    const wallet = await this.syncedWallet();
     if (inputs.length < 1 || inputs.length > MAX_BATCH) {
       throw new Error(`A batch opens between 1 and ${MAX_BATCH} streams`);
     }
@@ -842,7 +886,7 @@ export class LefturContract {
     stream: Stream,
     firstTotal: bigint,
   ): Promise<{ built: BuiltTx; positions: [string, string]; units: [string, string] }> {
-    const wallet = this.requireWallet();
+    const wallet = await this.syncedWallet();
     const { utxos, changeAddress, nftUtxo } = await this.readHolding(
       wallet,
       stream.unit,
@@ -922,7 +966,7 @@ export class LefturContract {
     offerAmount: bigint;
     expiry?: number | null;
   }): Promise<BuiltTx> {
-    const wallet = this.requireWallet();
+    const wallet = await this.syncedWallet();
     const { changeAddress } = await this.builder.readPayer(wallet);
     if (input.offerAmount <= 0n) throw new Error("Offer must be positive");
     if (input.offerUnit === "lovelace" && input.offerAmount < 2n * MIN_OUTPUT_LOVELACE) {
@@ -954,7 +998,7 @@ export class LefturContract {
    * bidder, the fee to the treasury, the rest of the offer to this wallet.
    */
   async acceptOffer(offer: Offer, now: number): Promise<{ built: BuiltTx; fee: bigint }> {
-    const wallet = this.requireWallet();
+    const wallet = await this.syncedWallet();
     const { utxos, nftUtxo } = await this.readHolding(
       wallet,
       offer.unit,
@@ -1002,7 +1046,7 @@ export class LefturContract {
 
   /** As the bidder, take an offer back. */
   async withdrawOffer(offer: Offer): Promise<BuiltTx> {
-    const wallet = this.requireWallet();
+    const wallet = await this.syncedWallet();
     return this.builder.build(
       [
         spend.plutus({
@@ -1024,7 +1068,7 @@ export class LefturContract {
    * `now` defaults to the chain tip's time.
    */
   async claim(stream: Stream, now: number): Promise<{ built: BuiltTx; final: boolean; claimed: Record<string, bigint> }> {
-    const wallet = this.requireWallet();
+    const wallet = await this.syncedWallet();
     const { utxos, changeAddress, nftUtxo } = await this.readHolding(
       wallet,
       stream.unit,
@@ -1088,7 +1132,7 @@ export class LefturContract {
     askAmount: bigint;
     expiry?: number | null;
   }): Promise<BuiltTx> {
-    const wallet = this.requireWallet();
+    const wallet = await this.syncedWallet();
     const unit = this.positionPolicy + input.position;
     const { utxos, changeAddress, nftUtxo } = await this.readHolding(wallet, unit, "This wallet does not hold that Position NFT");
     if (input.askAmount <= 0n) throw new Error("Ask must be positive");
@@ -1115,7 +1159,7 @@ export class LefturContract {
 
   /** Buy a listing atomically: pay seller and treasury, take the NFT. */
   async buy(listing: Listing, now: number): Promise<{ built: BuiltTx; fee: bigint }> {
-    const wallet = this.requireWallet();
+    const wallet = await this.syncedWallet();
     const { changeAddress } = await this.builder.readPayer(wallet);
     const { utxo: settingsUtxo, params } = await this.fetchParams();
     if (params.paused) throw new Error("The protocol is paused");
@@ -1166,7 +1210,7 @@ export class LefturContract {
 
   /** Cancel your listing and take the Position NFT back. */
   async cancel(listing: Listing): Promise<BuiltTx> {
-    const wallet = this.requireWallet();
+    const wallet = await this.syncedWallet();
     const { changeAddress } = await this.builder.readPayer(wallet);
     return this.builder.build(
       [
@@ -1185,7 +1229,7 @@ export class LefturContract {
 
   /** After the recovery time, the creator takes back whatever is left. */
   async recover(stream: Stream, now: number): Promise<BuiltTx> {
-    const wallet = this.requireWallet();
+    const wallet = await this.syncedWallet();
     return this.builder.build(
       [
         spend.plutus({
