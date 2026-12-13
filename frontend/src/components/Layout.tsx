@@ -203,10 +203,7 @@ export function Layout() {
               ["Create a stream", "/create"],
               ["Payroll", "/payroll"],
               ["My streams", "/portfolio"],
-              ["Revenue", "/revenue"],
-              ["Attack lab", "/attacks"],
               ["Proof", "/verify"],
-              ["Docs", "/docs"],
             ]}
           />
           <FooterCol
