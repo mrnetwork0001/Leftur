@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { coinLogo } from "./CoinMark";
 
 // Small line icons drawn on the same 16-unit grid and 1.6 stroke, so marks in
 // lists and status rows share one weight instead of mixing font glyphs.
@@ -53,7 +54,7 @@ export const IconPending = ({ className }: { className?: string }) => (
 
 /**
  * A stream's mark in lists: a ring filled to the vested share around the
- * asset's sign (the Cardano mark for ADA, the ticker's first letters otherwise).
+ * asset's sign (the Cardano mark for ADA, a stablecoin's logo, the ticker's first letters otherwise).
  */
 export function StreamGlyph({ pct, ticker, size = 40 }: { pct: number; ticker: string; size?: number }) {
   const r = 17;
@@ -82,6 +83,8 @@ export function StreamGlyph({ pct, ticker, size = 40 }: { pct: number; ticker: s
       </svg>
       {ticker === "ADA" ? (
         <img src="/logos/cardano.svg" alt="" className="h-[46%] w-[46%] opacity-90" />
+      ) : coinLogo(ticker) ? (
+        <img src={coinLogo(ticker)} alt="" className="h-[60%] w-[60%] rounded-full" />
       ) : (
         <span className="font-mono text-[9px] font-medium uppercase tracking-tight text-azure">{ticker.slice(0, 3)}</span>
       )}

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { config } from "../lib/config";
+import { CoinMark } from "./CoinMark";
 import { useNow, type StreamView } from "../lib/streams";
 import { fmtAmount, fmtPct, quote } from "../lib/yield";
 
@@ -142,7 +143,10 @@ export function LivePosition({
       </div>
 
       <div className="relative px-5 pt-5">
-        <div className="text-[19px] font-semibold leading-tight tracking-tight text-paper">{view.label}</div>
+        <div className="flex items-center gap-3 text-[19px] font-semibold leading-tight tracking-tight text-paper">
+          <CoinMark ticker={view.asset.ticker} size={28} />
+          {view.label}
+        </div>
         <div className="mt-1 font-mono text-[10.5px] tracking-wide text-mute">
           {view.category} · {view.demo ? "demo sample" : config.network}
         </div>

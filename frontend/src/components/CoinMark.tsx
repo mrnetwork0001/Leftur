@@ -10,6 +10,9 @@ const LOGOS: Record<string, string> = {
   USDA: "/logos/stable/usda.png",
 };
 
+/** The logo file for a ticker the app ships one for (ADA and the USD stablecoins), else undefined. */
+export const coinLogo = (ticker: string): string | undefined => LOGOS[ticker];
+
 export function CoinMark({ ticker, size = 20 }: { ticker: string; size?: number }) {
   const src = LOGOS[ticker];
   const box = { width: size, height: size };

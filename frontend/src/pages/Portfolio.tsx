@@ -7,6 +7,7 @@ import { useHoldings } from "../lib/holdings";
 import { offerKey, useOffers, type Offer } from "../lib/offers";
 import { useNow, useStreams, type StreamView } from "../lib/streams";
 import { TokenTag } from "../components/AssetPicker";
+import { CoinMark } from "../components/CoinMark";
 import { claimable, fmtAmount, fmtDuration, vestedQuantity } from "../lib/yield";
 import { config } from "../lib/config";
 
@@ -23,11 +24,14 @@ function PositionCard({ view, now, offers }: { view: StreamView; now: number; of
   return (
     <Glass lit className="flex flex-col p-5">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <Link to={`/stream/${view.id}`} className="block truncate font-semibold text-paper hover:text-azure">
-            {view.label}
-          </Link>
-          <div className="mt-0.5 font-mono text-[11px] text-mute">{view.position.slice(0, 16)}…</div>
+        <div className="flex min-w-0 items-center gap-3">
+          <CoinMark ticker={view.asset.ticker} size={32} />
+          <div className="min-w-0">
+            <Link to={`/stream/${view.id}`} className="block truncate font-semibold text-paper hover:text-azure">
+              {view.label}
+            </Link>
+            <div className="mt-0.5 font-mono text-[11px] text-mute">{view.position.slice(0, 16)}…</div>
+          </div>
         </div>
         <StatePill state={view.state} />
       </div>
@@ -177,7 +181,8 @@ export function Portfolio() {
               {listed.map((v) => (
                 <div key={v.id} className="grid items-center gap-4 p-5 md:grid-cols-[1fr_auto_240px]">
                   <div className="min-w-0">
-                    <Link to={`/stream/${v.id}`} className="font-medium text-paper hover:text-azure">
+                    <Link to={`/stream/${v.id}`} className="inline-flex items-center gap-2.5 font-medium text-paper hover:text-azure">
+                      <CoinMark ticker={v.asset.ticker} size={22} />
                       {v.label}
                     </Link>
                     <div className="mt-1 text-sm text-dim">
