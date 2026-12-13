@@ -49,6 +49,12 @@ unpause: _install
 create ada minutes recipient="": _install
     npx tsx src/cli.ts create {{ada}} {{minutes}} {{recipient}}
 
+# Lock <amount> (display units, e.g. 1000.5) of <token> in a stream vesting
+# over <minutes>; <token> is a unit, ADA, tUSD (test networks) or, on mainnet,
+# USDM / DJED / iUSD / USDA. The Position NFT goes to [recipient] (default: you).
+create-token token amount minutes recipient="": _install
+    npx tsx src/cli.ts create-token {{token}} {{amount}} {{minutes}} {{recipient}}
+
 # Claim everything vested so far on the stream for Position NFT <position>.
 claim position: _install
     npx tsx src/cli.ts claim {{position}}
@@ -56,6 +62,11 @@ claim position: _install
 # List Position NFT <position> for <ada>, optionally expiring after [hours].
 list position ada hours="": _install
     npx tsx src/cli.ts list {{position}} {{ada}} {{hours}}
+
+# List Position NFT <position> for <amount> (display units) of <token>,
+# optionally expiring after [hours].
+list-token position amount token hours="": _install
+    npx tsx src/cli.ts list-token {{position}} {{amount}} {{token}} {{hours}}
 
 # Buy, or (as the seller) cancel, the listing created by transaction <txhash>.
 buy txhash: _install
@@ -89,6 +100,17 @@ offers: _install
 # On a test network: open demo streams, list them and place offers.
 seed: _install
     npx tsx src/cli.ts seed
+
+# On a test network: mint <amount> tUSD, a 6-decimal test token worth nothing,
+# to [recipient] (default: you), and record it in ../deployments/<network>.json.
+mint-test-usd amount recipient="": _install
+    npx tsx src/cli.ts mint-test-usd {{amount}} {{recipient}}
+
+# On a test network: the stream lifecycle in a token (create, partial claim,
+# list for the token, buy with the fee in the token, final claim), each tx
+# recorded as <ticker>-<step> in ../deployments/<network>.json.
+token-smoke token="tUSD" amount="1000" minutes="12": _install
+    npx tsx src/cli.ts token-smoke {{token}} {{amount}} {{minutes}}
 
 # Every open stream and listing.
 streams: _install

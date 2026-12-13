@@ -1,11 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 
-import { mint, type NativeScript, output, resolveNativeScriptHash, TxBuilder } from "@meshsdk/core";
+import { metadata, mint, type NativeScript, output, resolveNativeScriptHash, TxBuilder } from "@meshsdk/core";
 
-import { hasBundledBlueprint, LefturContract, paymentKeyHash } from "./leftur.js";
-import { brewWords, DEFAULT_PARAMS, returnAll, runLifecycle, walletFrom } from "./lifecycle.js";
+import { assetLabel, formatAmount, isAssetUnit, MAINNET_STABLECOINS, parseAmount } from "./amounts.js";
+import { hasBundledBlueprint, LefturContract, MIN_OUTPUT_LOVELACE, paymentKeyHash } from "./leftur.js";
+import { brewWords, DEFAULT_PARAMS, describeError, returnAll, runLifecycle, walletFrom } from "./lifecycle.js";
 import {
+  type ChainProvider,
   createLefturFromEnv,
   createWalletFromEnv,
   type Deployment,
@@ -28,10 +30,15 @@ import { chainTime, launchSettings, ProtocolSettings } from "./settings.js";
 //   status                         blueprint, env, deployment, settings, market
 //   settings-init [treasury]       launch the Settings instance (fees 0.5% / 0.25%)
 //   set-paused <true|false>        propose + apply the pause switch
-//   streams | listings             list what is on chain
+//   streams | listings             list what is on chain (amounts in display units)
 //   create <ada> <minutes> [recipient]
+//   create-token <token> <amount> <minutes> [recipient]
+//                                  a stream in any native token; <amount> in
+//                                  display units (e.g. 1000.5 tUSD)
 //   claim <position>
 //   list <position> <askAda> [expiryHours]
+//   list-token <position> <amount> <token> [expiryHours]
+//                                  list for an ask in any token (display units)
 //   buy <listingTxHash>
 //   cancel <listingTxHash>
 //   batch <ada> <minutes> <recipient> [recipient ...]
@@ -49,11 +56,136 @@ import { chainTime, launchSettings, ProtocolSettings } from "./settings.js";
 //                                  recording every tx hash in the deployment
 //   return-smoke                   send what the smoke run's helper wallets
 //                                  hold back to your wallet
+//   mint-test-usd <amount> [recipient]
+//                                  on a test network: mint tUSD, a 6-decimal
+//                                  test token worth nothing, under a policy
+//                                  only your key signs (default recipient: you)
+//   token-smoke [token] [amount] [minutes]
+//                                  on a test network: the stream lifecycle in a
+//                                  token (default 1000 tUSD over 12 minutes):
+//                                  create, partial claim, list for the token,
+//                                  buy, final claim; tx hashes recorded
+//
+// <token> is a native asset unit (policy id + asset name, hex), "ADA", or a
+// ticker: "tUSD" (the deployment's test stablecoin, test networks) or, on
+// mainnet, USDM, DJED, iUSD or USDA. Decimals come from the deployment's
+// testStablecoin, the known stablecoins, or the provider's token registry
+// metadata (else 0).
 //
 // On mainnet every command that submits a transaction asks you to type
 // "mainnet" first (or set LEFTUR_CONFIRM_MAINNET=yes).
 
 const ada = (lovelace: bigint) => `${(Number(lovelace) / 1e6).toLocaleString("en-US")} ADA`;
+
+// ---- tokens ------------------------------------------------------------------
+
+/** The test stablecoin minted by mint-test-usd, recorded in the deployment. */
+type TestStablecoin = { unit: string; ticker: string; name: string; decimals: number; policyId: string };
+type TokenDeployment = Deployment & { testStablecoin?: TestStablecoin };
+/** How an asset is shown and parsed: its unit, a ticker and its decimals. */
+type Token = { unit: string; ticker: string; decimals: number };
+
+const ADA_TOKEN: Token = { unit: "lovelace", ticker: "ADA", decimals: 6 };
+const TEST_USD = { ticker: "tUSD", name: "tUSD (test token)", decimals: 6 } as const;
+
+/** Decimals and ticker from the provider's token registry entry (Blockfrost-compatible /assets). */
+async function registryToken(provider: ChainProvider, unit: string): Promise<{ decimals?: number; ticker?: string }> {
+  try {
+    const a = await provider.get(`assets/${unit}`);
+    const decimals = Number(a?.metadata?.decimals ?? a?.onchain_metadata?.decimals);
+    const ticker = a?.metadata?.ticker ?? a?.onchain_metadata?.ticker;
+    return {
+      decimals: Number.isInteger(decimals) && decimals >= 0 && decimals <= 18 ? decimals : undefined,
+      ticker: typeof ticker === "string" && ticker ? ticker : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
+const tokenCache = new Map<string, Token>();
+
+/** Display details for `unit`: the deployment's test stablecoin, a known stablecoin, the registry, else 0 decimals. */
+async function tokenOf(unit: string, network: string, deployment: TokenDeployment, provider: ChainProvider): Promise<Token> {
+  if (unit === "lovelace") return ADA_TOKEN;
+  const cached = tokenCache.get(unit);
+  if (cached) return cached;
+  let token: Token;
+  const test = deployment.testStablecoin;
+  const known = network === "mainnet" ? Object.entries(MAINNET_STABLECOINS).find(([, k]) => k.unit === unit) : undefined;
+  if (test && test.unit === unit) token = { unit, ticker: test.ticker, decimals: test.decimals };
+  else if (known) token = { unit, ticker: known[0], decimals: known[1].decimals };
+  else {
+    const r = await registryToken(provider, unit);
+    token = { unit, ticker: r.ticker ?? assetLabel(unit), decimals: r.decimals ?? 0 };
+  }
+  tokenCache.set(unit, token);
+  return token;
+}
+
+/** Resolve a command-line token: "ADA", "tUSD", a mainnet stablecoin ticker, or a unit. */
+async function resolveToken(
+  spec: string,
+  network: string,
+  deployment: TokenDeployment,
+  provider: ChainProvider,
+): Promise<Token> {
+  const s = spec.trim();
+  if (/^(ada|lovelace)$/i.test(s)) return ADA_TOKEN;
+  if (s.toLowerCase() === "tusd") {
+    if (network === "mainnet") throw new Error("tUSD is a test token; there is none on mainnet.");
+    const t = deployment.testStablecoin;
+    if (!t) throw new Error(`No test stablecoin in ${deploymentFile(network)}. Mint it first: mint-test-usd <amount>`);
+    return { unit: t.unit, ticker: t.ticker, decimals: t.decimals };
+  }
+  const ticker = Object.keys(MAINNET_STABLECOINS).find((k) => k.toLowerCase() === s.toLowerCase());
+  if (ticker) {
+    if (network !== "mainnet") {
+      throw new Error(`${ticker} only exists on mainnet. On ${network}, use the test stablecoin: tUSD.`);
+    }
+    return { unit: MAINNET_STABLECOINS[ticker]!.unit, ticker, decimals: MAINNET_STABLECOINS[ticker]!.decimals };
+  }
+  const unit = s.toLowerCase().replace(/\./, "");
+  if (!isAssetUnit(unit)) {
+    throw new Error(`Unknown token "${spec}": give ADA, tUSD${network === "mainnet" ? ", USDM, DJED, iUSD, USDA" : ""} or a unit (policy id + asset name, hex).`);
+  }
+  return tokenOf(unit, network, deployment, provider);
+}
+
+const fmt = (amount: bigint, t: Token) => `${formatAmount(amount, t.decimals)} ${t.ticker}`;
+
+/** Every asset of a value map in display units, e.g. "12.5 tUSD, 1.2 ADA". */
+async function fmtValue(
+  value: Record<string, bigint>,
+  network: string,
+  deployment: TokenDeployment,
+  provider: ChainProvider,
+): Promise<string> {
+  const parts: string[] = [];
+  for (const [unit, q] of Object.entries(value)) parts.push(fmt(q, await tokenOf(unit, network, deployment, provider)));
+  return parts.join(", ") || "nothing";
+}
+
+/** Merge tx hashes (and optional extra keys) into the deployment file, re-read first so nothing is lost. */
+function recordTxs(network: string, txs: Record<string, string>, extra: Partial<TokenDeployment> = {}): void {
+  const d = loadDeployment(network) as TokenDeployment | null;
+  if (!d) throw new Error(`No deployment for ${network}`);
+  saveDeployment({ ...d, ...extra, txs: { ...d.txs, ...txs } } as Deployment);
+}
+
+/** The first `base`, `base-2`, `base-3`, ... not yet used as a tx name. */
+function freshTxName(network: string, base: string): string {
+  const txs = loadDeployment(network)?.txs ?? {};
+  if (!(base in txs)) return base;
+  let i = 2;
+  while (`${base}-${i}` in txs) i++;
+  return `${base}-${i}`;
+}
+
+const cardanoscan = (network: string, hash: string) =>
+  network === "mainnet"
+    ? `https://cardanoscan.io/transaction/${hash}`
+    : `https://${network}.cardanoscan.io/transaction/${hash}`;
 
 function requireEnv(): LefturEnv {
   const r = loadEnv();
@@ -187,14 +319,15 @@ async function create(adaAmount: string, minutes: string, recipient?: string) {
 }
 
 async function claim(position: string) {
-  const { leftur, provider } = await connect();
+  const { env, deployment, leftur, provider } = await connect();
   const s = await leftur.findStream(position);
   if (!s) throw new Error("Stream not found");
   const r = await leftur.claim(s, await chainTime(provider));
   await r.built.sign();
   await r.built.submit();
   await waitForTx(provider, r.built.txHash);
-  console.log(`${r.final ? "Final claim (NFT burned)" : "Claimed"} ${ada(r.claimed.lovelace ?? 0n)}: ${r.built.txHash}`);
+  const claimed = await fmtValue(r.claimed, env.network, deployment, provider);
+  console.log(`${r.final ? "Final claim (NFT burned)" : "Claimed"} ${claimed}: ${r.built.txHash}`);
 }
 
 async function list(position: string, askAda: string, expiryHours?: string) {
@@ -224,20 +357,55 @@ async function buyOrCancel(kind: "buy" | "cancel", txHash: string) {
 }
 
 async function showStreams() {
-  const { leftur } = await connect();
+  const { env, deployment, leftur, provider } = await connect();
   for (const s of await leftur.fetchStreams()) {
     const d = s.datum;
-    console.log(
-      `${d.position}  locked ${ada(s.locked.lovelace ?? 0n)}  ${new Date(d.start).toISOString()} → ${new Date(d.end).toISOString()}`,
-    );
+    const locked = await fmtValue(s.locked, env.network, deployment, provider);
+    console.log(`${d.position}  locked ${locked}  ${new Date(d.start).toISOString()} → ${new Date(d.end).toISOString()}`);
   }
 }
 
 async function showListings() {
-  const { leftur } = await connect();
+  const { env, deployment, leftur, provider } = await connect();
   for (const l of await leftur.fetchListings()) {
-    console.log(`${l.utxo.input.txHash}#${l.utxo.input.outputIndex}  ${l.datum.position}  ask ${ada(l.datum.askAmount)}`);
+    const ask = fmt(l.datum.askAmount, await tokenOf(l.datum.askUnit, env.network, deployment, provider));
+    const locked = l.stream ? await fmtValue(l.stream.locked, env.network, deployment, provider) : "?";
+    console.log(`${l.utxo.input.txHash}#${l.utxo.input.outputIndex}  ${l.datum.position}  ask ${ask}  (locked ${locked})`);
   }
+}
+
+/** Open a stream of `amount` (display units) of `tokenSpec`, vesting over `minutes`. */
+async function createToken(tokenSpec: string, amount: string, minutes: string, recipient?: string) {
+  const { env, deployment, leftur, provider } = await connect();
+  const token = await resolveToken(tokenSpec, env.network, deployment, provider);
+  const quantity = parseAmount(amount, token.decimals);
+  if (quantity <= 0n) throw new Error("Amount must be positive");
+  if (!(Number(minutes) > 0)) throw new Error("Minutes must be positive");
+  const start = await chainTime(provider);
+  const r = await leftur.createStream({
+    unit: token.unit,
+    amount: quantity,
+    start,
+    end: start + Math.round(Number(minutes) * 60_000),
+    recipient,
+  });
+  await r.built.sign();
+  await r.built.submit();
+  await waitForTx(provider, r.built.txHash);
+  console.log(`Stream of ${fmt(quantity, token)} created: ${r.built.txHash}\nPosition: ${r.position}\nNFT unit: ${r.unit}`);
+}
+
+/** List Position NFT `position` for `amount` (display units) of `tokenSpec`. */
+async function listToken(position: string, amount: string, tokenSpec: string, expiryHours?: string) {
+  const { env, deployment, leftur, provider } = await connect();
+  const token = await resolveToken(tokenSpec, env.network, deployment, provider);
+  const askAmount = parseAmount(amount, token.decimals);
+  const expiry = expiryHours ? (await chainTime(provider)) + Number(expiryHours) * 3_600_000 : null;
+  const built = await leftur.list({ position, askUnit: token.unit, askAmount, expiry });
+  await built.sign();
+  await built.submit();
+  await waitForTx(provider, built.txHash);
+  console.log(`Listed for ${fmt(askAmount, token)}: ${built.txHash}`);
 }
 
 const toLovelace = (adaAmount: string | number) => BigInt(Math.round(Number(adaAmount) * 1e6));
@@ -295,9 +463,10 @@ async function acceptOrWithdraw(kind: "accept" | "withdraw", txHash: string) {
 }
 
 async function showOffers() {
-  const { leftur } = await connect();
+  const { env, deployment, leftur, provider } = await connect();
   for (const o of await leftur.fetchOffers()) {
-    console.log(`${o.utxo.input.txHash}#${o.utxo.input.outputIndex}  ${o.datum.position}  offers ${ada(o.datum.offerAmount)}`);
+    const amount = fmt(o.datum.offerAmount, await tokenOf(o.datum.offerUnit, env.network, deployment, provider));
+    console.log(`${o.utxo.input.txHash}#${o.utxo.input.outputIndex}  ${o.datum.position}  offers ${amount}`);
   }
 }
 
@@ -532,16 +701,228 @@ async function recover(position: string) {
   console.log(`Recovered: ${built.txHash}`);
 }
 
+/** The test stablecoin's policy: a native script only the operator's payment key signs. */
+function testUsdPolicy(operator: string) {
+  const script: NativeScript = { type: "sig", keyHash: paymentKeyHash(operator) };
+  const policyId = resolveNativeScriptHash(script);
+  const assetName = Buffer.from(TEST_USD.ticker).toString("hex");
+  return { script, policyId, assetName, unit: policyId + assetName };
+}
+
+/** CIP-25 (721, version 2) metadata naming tUSD as a worthless test token. */
+function testUsdMetadata(policyId: string, assetName: string) {
+  const bytes = (hex: string) => Uint8Array.from(hex.match(/../g)!.map((b) => parseInt(b, 16)));
+  const entry = {
+    name: "tUSD (Leftur test token)",
+    ticker: TEST_USD.ticker,
+    decimals: TEST_USD.decimals,
+    description: ["A test token for trying Leftur on a test network.", "It is not a stablecoin and is worth nothing."],
+  };
+  const value = new Map<unknown, unknown>([
+    [bytes(policyId), new Map([[bytes(assetName), entry]])],
+    ["version", 2],
+  ]);
+  return metadata({ metadataLabel: 721, value: value as never });
+}
+
+/**
+ * On a test network, mint `amount` tUSD (display units, 6 decimals) to
+ * `recipient` (default: the operator). The policy is the operator's key, so the
+ * unit is the same on every run. Records the token and the mint in the deployment.
+ */
+async function mintTestUsd(amount: string, recipient?: string) {
+  const env = requireEnv();
+  if (env.network === "mainnet") throw new Error("mint-test-usd is for test networks only");
+  const { wallet, provider, network } = await connect();
+  const operator = await wallet.getChangeAddress();
+  const { script, policyId, assetName, unit } = testUsdPolicy(operator);
+  const quantity = parseAmount(amount, TEST_USD.decimals);
+  if (quantity <= 0n) throw new Error("Amount must be positive");
+  const to = recipient ?? operator;
+  const built = await new TxBuilder({ network, provider }).build(
+    [
+      mint.native({ script, assets: { [assetName]: quantity } }),
+      output({ address: to, value: { [unit]: quantity } }),
+      testUsdMetadata(policyId, assetName),
+    ],
+    { payer: wallet },
+  );
+  await built.sign();
+  await built.submit();
+  await waitForTx(provider, built.txHash, to);
+  const step = freshTxName(env.network, "tusd-mint");
+  recordTxs(env.network, { [step]: built.txHash }, { testStablecoin: { unit, ...TEST_USD, policyId } });
+  console.log(`Minted ${formatAmount(quantity, TEST_USD.decimals)} tUSD to ${to}`);
+  console.log(`  tx      ${built.txHash}  (${step})`);
+  console.log(`  unit    ${unit}`);
+  console.log(`  policy  ${policyId}`);
+}
+
+/** Poll `read` until `ok` holds (an indexer can trail a confirmed transaction). */
+async function until<T>(what: string, read: () => Promise<T>, ok: (v: T) => boolean, timeoutMs = 120_000): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    let v: T | undefined;
+    try {
+      v = await read();
+    } catch {
+      v = undefined;
+    }
+    if (v !== undefined && ok(v)) return v;
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}`);
+    await new Promise((r) => setTimeout(r, 4_000));
+  }
+}
+
+/**
+ * On a test network, the stream lifecycle in a native token, with the smoke
+ * run's helper wallets: the operator funds them (the buyer also gets the
+ * token), opens a stream for the contributor, the contributor claims part of
+ * it and lists the rest for the same token, the buyer buys it (the trade fee
+ * goes to the treasury in the token), and after the end the buyer claims the
+ * rest, burning the Position NFT. Every tx is recorded as <prefix>-<step>.
+ */
+async function tokenSmoke(tokenSpec = "tUSD", amount = "1000", minutes = "12") {
+  const env = requireEnv();
+  if (env.network === "mainnet") throw new Error("token-smoke is for test networks only");
+  const { leftur, provider, wallet, deployment, network } = await connect();
+  const token = await resolveToken(tokenSpec, env.network, deployment, provider);
+  if (token.unit === "lovelace") throw new Error("token-smoke runs a native token; for ADA use smoke");
+  const quantity = parseAmount(amount, token.decimals);
+  const durationMs = Math.round(Number(minutes) * 60_000);
+  if (quantity <= 0n || !(durationMs > 0)) throw new Error("Amount and minutes must be positive");
+  const prefix = token.ticker.toLowerCase().replace(/[^a-z0-9]+/g, "") || "token";
+  const settleMs = env.provider.kind === "yaci" ? 0 : 20_000;
+
+  const saved = smokeWallets(env.network);
+  const sellerWallet = walletFrom(provider, env.networkId, saved.contributor);
+  const buyerWallet = walletFrom(provider, env.networkId, saved.buyer);
+  await sellerWallet.init();
+  await buyerWallet.init();
+  const [operator, seller, buyer] = await Promise.all([wallet, sellerWallet, buyerWallet].map((w) => w.getChangeAddress()));
+  const as = (w: typeof wallet) =>
+    new LefturContract({ provider, network, networkId: env.networkId, wallet: w, settings: leftur.settings });
+  const { params } = await leftur.fetchParams();
+  const treasury = params.treasury;
+  if (treasury === seller) throw new Error("The seller is the treasury, so no trade fee would be paid");
+
+  // The operator must hold the stream, its creation fee and the buyer's ask.
+  const held = (await provider.fetchAddressUTxOs(operator)).reduce(
+    (sum, u) => sum + BigInt(u.output.amount.find((a) => a.unit === token.unit)?.quantity ?? "0"),
+    0n,
+  );
+  const buyerFunds = quantity; // more than any ask on what is left after the partial claim
+  if (held < 2n * quantity + quantity / 100n) {
+    throw new Error(`The wallet holds ${fmt(held, token)}; this run needs about ${fmt(2n * quantity, token)}. Nothing was submitted.`);
+  }
+
+  console.log(`Token lifecycle on ${env.network}: ${fmt(quantity, token)} over ${minutes} min`);
+  console.log(`  seller   ${seller}\n  buyer    ${buyer}\n  treasury ${treasury}`);
+  const txs: Record<string, string> = {};
+  const send = async (step: string, built: Awaited<ReturnType<LefturContract["list"]>>, address: string) => {
+    const name = `${prefix}-${step}`;
+    await built.sign();
+    try {
+      await built.submit();
+    } catch (e) {
+      throw new Error(`${name} was rejected: ${describeError(e)}`);
+    }
+    await waitForTx(provider, built.txHash, address);
+    txs[name] = built.txHash;
+    recordTxs(env.network, { [name]: built.txHash });
+    console.log(`  ✓ ${name.padEnd(18)} ${cardanoscan(env.network, built.txHash)}`);
+    if (settleMs) await new Promise((r) => setTimeout(r, settleMs));
+    return built.txHash;
+  };
+
+  // 1. Fund the helpers: a collateral-sized UTxO and a balance each, and the token for the buyer.
+  const fund = await new TxBuilder({ network, provider }).build(
+    [
+      output({ address: seller, value: { lovelace: 5_000_000n } }),
+      output({ address: seller, value: { lovelace: 15_000_000n } }),
+      output({ address: buyer, value: { lovelace: 5_000_000n } }),
+      output({ address: buyer, value: { lovelace: 15_000_000n } }),
+      output({ address: buyer, value: { [token.unit]: buyerFunds } }),
+    ],
+    { payer: wallet },
+  );
+  await send("fund", fund, buyer);
+
+  // 2. The operator opens a stream for the seller.
+  const start = await chainTime(provider);
+  const end = start + durationMs;
+  const created = await as(wallet).createStream({
+    unit: token.unit,
+    amount: quantity,
+    start,
+    end,
+    recovery: end + 60 * 60_000,
+    recipient: seller,
+  });
+  const createHash = await send("create", created.built, seller);
+
+  // 3. The seller claims what has vested, about a third of the way in.
+  const sellerSide = as(sellerWallet);
+  await waitUntil(provider, start + Math.floor(durationMs / 3));
+  let stream = await until("the new stream", () => sellerSide.findStream(created.position), (s) => s?.utxo.input.txHash === createHash);
+  const partial = await sellerSide.claim(stream!, await chainTime(provider));
+  if (partial.final) throw new Error("Expected a partial claim");
+  console.log(`    claiming ${fmt(partial.claimed[token.unit] ?? 0n, token)} (partial)`);
+  const claimHash = await send("claim", partial.built, seller);
+
+  // 4. The seller lists what is left for 90% of it, in the same token.
+  stream = await until("the continuing stream", () => sellerSide.findStream(created.position), (s) => s?.utxo.input.txHash === claimHash);
+  const left = stream!.locked[token.unit] ?? 0n;
+  const ask = (left * 90n) / 100n;
+  console.log(`    listing ${fmt(left, token)} still locked for ${fmt(ask, token)}`);
+  const listHash = await send("list", await sellerSide.list({ position: created.position, askUnit: token.unit, askAmount: ask }), seller);
+
+  // 5. The buyer takes it; seller and treasury are paid in the token in the same transaction.
+  const buyerSide = as(buyerWallet);
+  const listing = await until("the listing", () => buyerSide.listingFromTx(listHash), (l) => l !== undefined);
+  const bought = await buyerSide.buy(listing!, await chainTime(provider));
+  const buyHash = await send("buy", bought.built, buyer);
+
+  // The fee check: the treasury output tagged with the listing's reference.
+  const outs = await until("the buy outputs", () => provider.fetchUTxOs(buyHash), (u) => u.length > 0);
+  const qty = (u: (typeof outs)[number], unit: string) => BigInt(u.output.amount.find((a) => a.unit === unit)?.quantity ?? "0");
+  const feeOut = outs.find((u) => u.output.address === treasury && qty(u, token.unit) > 0n);
+  const sellerOut = outs.find((u) => u.output.address === seller && qty(u, token.unit) > 0n);
+  const feePaid = feeOut ? qty(feeOut, token.unit) : 0n;
+  console.log(
+    `    trade fee: expected ${fmt(bought.fee, token)} (${params.tradeFeeBps} bps of ${fmt(ask, token)}), ` +
+      `treasury got ${fmt(feePaid, token)} + ${ada(feeOut ? qty(feeOut, "lovelace") : 0n)}`,
+  );
+  console.log(
+    `    seller got ${fmt(sellerOut ? qty(sellerOut, token.unit) : 0n, token)} + ${ada(sellerOut ? qty(sellerOut, "lovelace") : 0n)}`,
+  );
+  if (!feeOut || feePaid < bought.fee || bought.fee <= 0n) throw new Error("The treasury did not receive the trade fee");
+  if (qty(feeOut, "lovelace") < MIN_OUTPUT_LOVELACE) console.log("    note: fee output carries less than 1.5 ADA");
+
+  // 6. After the end, the buyer claims the rest and burns the Position NFT.
+  await waitUntil(provider, end + 1_000);
+  stream = await until("the stream before the final claim", () => buyerSide.findStream(created.position), (s) => s !== undefined);
+  const final = await buyerSide.claim(stream!, await chainTime(provider));
+  if (!final.final) throw new Error("Expected the final claim");
+  console.log(`    claiming ${fmt(final.claimed[token.unit] ?? 0n, token)} (final, burns the Position NFT)`);
+  await send("final-claim", final.built, buyer);
+
+  console.log(`\nToken lifecycle complete. Recorded in ${deploymentFile(env.network)}`);
+}
+
 // Commands that submit transactions.
 const WRITES = new Set([
   "settings-init", "set-paused", "create", "claim", "list", "buy", "cancel", "recover", "smoke", "return-smoke",
-  "batch", "split", "offer", "accept", "withdraw", "seed",
+  "batch", "split", "offer", "accept", "withdraw", "seed", "create-token", "list-token", "mint-test-usd", "token-smoke",
 ]);
+// Commands that only make sense on a test network: refused on mainnet before anything else.
+const TEST_ONLY = new Set(["seed", "mint-test-usd", "token-smoke"]);
 
 /** On mainnet, ask before anything that spends real ADA. */
 async function confirmMainnet(cmd: string | undefined) {
   if (!cmd || !WRITES.has(cmd)) return;
   const r = loadEnv();
+  if (r.ok && r.env.network === "mainnet" && TEST_ONLY.has(cmd)) throw new Error(`"${cmd}" is for test networks only`);
   if (!r.ok || r.env.network !== "mainnet" || process.env.LEFTUR_CONFIRM_MAINNET === "yes") return;
   if (!process.stdin.isTTY) {
     throw new Error(`"${cmd}" on mainnet spends real ADA. Re-run with LEFTUR_CONFIRM_MAINNET=yes to confirm.`);
@@ -575,6 +956,17 @@ async function main() {
       return claim(args[0]!);
     case "list":
       return list(args[0]!, args[1]!, args[2]);
+    case "create-token":
+      if (args.length < 3) throw new Error("usage: create-token <unit|ticker> <amount> <minutes> [recipient]");
+      return createToken(args[0]!, args[1]!, args[2]!, args[3]);
+    case "list-token":
+      if (args.length < 3) throw new Error("usage: list-token <position> <amount> <unit|ticker> [expiryHours]");
+      return listToken(args[0]!, args[1]!, args[2]!, args[3]);
+    case "mint-test-usd":
+      if (args.length < 1) throw new Error("usage: mint-test-usd <amount> [recipient]");
+      return mintTestUsd(args[0]!, args[1]);
+    case "token-smoke":
+      return tokenSmoke(args[0], args[1], args[2]);
     case "buy":
       return buyOrCancel("buy", args[0]!);
     case "cancel":
