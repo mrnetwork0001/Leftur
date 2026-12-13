@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { readActivity, type Activity, type ActivityCache, type ProtocolEvent } from "leftur-off-chain";
-import { Address, Button, Glass, GlassHead, Notice, PageHeader, Pill, Spinner, Stat, StatGrid } from "../components/ui";
+import { Address, Button, ChainLoader, Glass, GlassHead, Notice, PageHeader, Pill, Skeleton, Spinner, Stat, StatGrid } from "../components/ui";
 import { config } from "../lib/config";
 import { txLister } from "../lib/history";
 import { decimalsOf, tickerOf } from "../lib/streams";
@@ -92,7 +92,7 @@ export function Revenue() {
   const creates = activity?.totals.reduce((n, t) => n + t.creates, 0) ?? 0;
   const sales = activity?.totals.reduce((n, t) => n + t.sales, 0) ?? 0;
   const offers = activity?.totals.reduce((n, t) => n + t.offers, 0) ?? 0;
-  const dash = (v: ReactNode) => (activity ? v : "—");
+  const dash = (v: ReactNode) => (activity ? v : loading ? <Skeleton className="mt-2 h-7 w-24" /> : "—");
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
   return (
@@ -206,7 +206,7 @@ export function Revenue() {
                 </span>
               ))}
             </div>
-            {!activity && loading && <div className="px-5 py-10 text-sm text-mute">Reading {config.label}…</div>}
+            {!activity && loading && <ChainLoader label={`Reading ${config.label} transactions`} rows={5} />}
             {!activity && !loading && (
               <div className="px-5 py-10 text-sm text-mute">
                 {error ? "Nothing could be read." : live ? "Nothing read yet." : "Shown once the chain can be read."}

@@ -456,6 +456,41 @@ export function Field({
 export const inputCls =
   "w-full rounded-xl border border-white/10 bg-ink/70 px-3.5 py-2.5 text-sm text-paper outline-none transition placeholder:text-faint focus:border-cobalt/70";
 
+/** A grey bar that shimmers in place of a figure still being read. */
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <span aria-hidden className={`skeleton block rounded-md ${className}`} />;
+}
+
+/**
+ * Shown while the chain is being read: drops running along a rail, as in a stream, with what is
+ * being read, and placeholder rows where the results will land.
+ */
+export function ChainLoader({ label, rows = 4 }: { label: string; rows?: number }) {
+  return (
+    <div role="status" aria-live="polite" className="px-5 py-7">
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="loader-rail relative h-[3px] w-40 overflow-hidden rounded-full bg-white/[0.07]">
+          <span className="loader-drop" />
+          <span className="loader-drop [animation-delay:0.55s]" />
+          <span className="loader-drop [animation-delay:1.1s]" />
+        </span>
+        <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-dim">{label}…</span>
+      </div>
+      <div className="mt-6 space-y-3.5">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="grid grid-cols-[1.1fr_1.1fr_1fr_1.2fr_1.2fr] items-center gap-4" style={{ opacity: 1 - i * 0.15 }}>
+            <Skeleton className="h-5 w-24 rounded-full" />
+            <Skeleton className="ml-auto h-3.5 w-20" />
+            <Skeleton className="ml-auto h-3.5 w-14" />
+            <Skeleton className="h-3.5 w-28" />
+            <Skeleton className="h-3.5 w-32" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function Spinner() {
   return <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-azure border-t-transparent" />;
 }
