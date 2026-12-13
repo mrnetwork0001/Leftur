@@ -9,6 +9,8 @@ import { cx } from "./ui";
 // phone's More sheet) replays it.
 
 const SEEN_KEY = "leftur.tour.seen";
+// The pages the landing buttons open. A first visit to any of them offers the tour.
+const FRONT_DOORS = new Set(["/exchange", "/create", "/verify"]);
 const START_EVENT = "leftur:tour:start";
 const PHONE_QUERY = "(max-width: 767px)";
 
@@ -248,7 +250,8 @@ export function Tour() {
     return () => window.removeEventListener(START_EVENT, begin);
   }, [begin]);
 
-  // First visit: offer the tour when the exchange is opened at its front door. ?tour=1 asks for it anywhere.
+  // First visit: offer the tour on a front-door page opened without a query (a prefilled link is left alone).
+  // ?tour=1 asks for it anywhere.
   useEffect(() => {
     const params = new URLSearchParams(search);
     const asked = params.get("tour") === "1";
@@ -257,7 +260,7 @@ export function Tour() {
       const rest = params.toString();
       navigate({ pathname, search: rest ? `?${rest}` : "" }, { replace: true });
     } else {
-      if (pathname !== "/exchange" || search) return;
+      if (!FRONT_DOORS.has(pathname) || search) return;
       try {
         if (localStorage.getItem(SEEN_KEY)) return;
       } catch {
