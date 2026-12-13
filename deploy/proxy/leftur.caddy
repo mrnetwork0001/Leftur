@@ -1,0 +1,43 @@
+# Leftur chain-provider proxy.
+#
+# The browser app sends its Blockfrost-style requests here; this site adds the
+# Demeter API key on the server and forwards them. The key never reaches a
+# browser. Installed as /etc/caddy/conf.d/leftur.caddy (imported by the main
+# Caddyfile); the real file has the keys in place of the placeholders and is
+# readable by root and the caddy group only.
+#
+# Only the app's own origins get through (a browser always sends Origin on a
+# cross-site request); anything else gets 403. POST is limited to submitting
+# and evaluating a transaction. Demeter sets the CORS headers itself, so none
+# are added here (two Access-Control-Allow-Origin headers break browsers).
+
+leftur-api.38.49.216.120.sslip.io {
+	encode zstd gzip
+
+	@foreign not header_regexp Origin ^(https://(leftur|lefture)(-[a-z0-9-]+)?\.vercel\.app|http://localhost:5173)$
+	@bad_method not method GET HEAD POST OPTIONS
+	@post_other {
+		method POST
+		not path /preprod/api/v0/tx/submit /preprod/api/v0/utils/txs/evaluate* /mainnet/api/v0/tx/submit /mainnet/api/v0/utils/txs/evaluate*
+	}
+
+	# route keeps these in the written order (Caddy would otherwise run
+	# handle_path before respond).
+	route {
+		respond @foreign "Forbidden" 403
+		respond @bad_method "Method not allowed" 405
+		respond @post_other "Method not allowed" 405
+
+		handle_path /preprod/* {
+			reverse_proxy https://cardano-preprod.blockfrost-m1.dmtr.host {
+				header_up dmtr-api-key "__PREPROD_DEMETER_KEY__"
+			}
+		}
+		handle_path /mainnet/* {
+			reverse_proxy https://cardano-mainnet.blockfrost-m1.dmtr.host {
+				header_up dmtr-api-key "__MAINNET_DEMETER_KEY__"
+			}
+		}
+		respond "Not found" 404
+	}
+}
