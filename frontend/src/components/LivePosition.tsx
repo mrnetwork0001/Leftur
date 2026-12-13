@@ -87,22 +87,23 @@ function Term({ k, sub, v, accent }: { k: string; sub: string; v: string; accent
 
 export function LivePosition({
   view,
-  tag,
+  preview = false,
   policyId,
   className = "",
 }: {
   view: StreamView;
-  /** Extra chip, e.g. "PREVIEW" on the Create page. */
-  tag?: string;
+  /** A stream that does not exist yet (Create page): drawn at its start, nothing counts. */
+  preview?: boolean;
   policyId?: string;
   className?: string;
 }) {
   const { stream: s, asset } = view;
   const span = Math.max(1, s.end - s.start);
   const coarse = Date.now();
-  const running = coarse >= s.start && coarse < s.end;
+  const running = !preview && coarse >= s.start && coarse < s.end;
   // Ten frames a second while the stream is vesting; once a second otherwise.
-  const now = useNow(running ? 100 : 1000);
+  const clock = useNow(running ? 100 : 1000);
+  const now = preview ? s.start : clock;
 
   const unit = 10 ** asset.decimals;
   const total = Number(s.total) / unit;
@@ -116,7 +117,7 @@ export function LivePosition({
   const vestedPct = share * 100;
   const claimedPct = total > 0 ? Math.min(100, (claimed / total) * 100) : 0;
   const q = view.listing?.sameAsset ? quote(s, Number(view.listing.ask.amount), now) : null;
-  const phase = now < s.start ? "scheduled" : now < s.end ? "streaming" : "vested";
+  const phase = preview ? "preview" : now < s.start ? "scheduled" : now < s.end ? "streaming" : "vested";
 
   return (
     <div className={`glass lit relative overflow-hidden ${className}`}>
@@ -124,12 +125,13 @@ export function LivePosition({
 
       <div className="relative flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-3.5">
         <div className="font-mono text-[10px] tracking-[0.18em] text-mute">
-          POSITION <span className="text-dim">NO. {view.position.slice(0, 8).toUpperCase()}</span>
+          POSITION <span className="text-dim">{preview ? "NOT MINTED YET" : `NO. ${view.position.slice(0, 8).toUpperCase()}`}</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          {tag && <Chip tone="azure">{tag}</Chip>}
           {view.listing && <Chip tone="listed">LISTED</Chip>}
-          {phase === "streaming" ? (
+          {phase === "preview" ? (
+            <Chip tone="azure">PREVIEW · NOTHING SENT YET</Chip>
+          ) : phase === "streaming" ? (
             <Chip tone="stream" live>
               STREAMING
             </Chip>
@@ -147,7 +149,9 @@ export function LivePosition({
 
         <div className="mt-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
-            <div className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-mute">Vested so far</div>
+            <div className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-mute">
+              {preview ? "Vested at the start" : "Vested so far"}
+            </div>
             <div className="mt-1 flex items-baseline gap-2">
               <Ticker value={vested} digits={digits} className="text-[clamp(26px,6.5vw,38px)] leading-none text-paper" />
               <span className="font-mono text-[12px] tracking-wide text-dim">{asset.ticker}</span>
@@ -168,6 +172,12 @@ export function LivePosition({
               </div>
             )}
             {phase === "vested" && <div>schedule complete</div>}
+            {phase === "preview" && (
+              <>
+                <div className="text-azure">will vest {rateLabel(perSecond, asset.ticker)}</div>
+                <div>counting starts once the stream is on chain</div>
+              </>
+            )}
           </div>
         </div>
 

@@ -191,7 +191,7 @@ export function Create() {
         </Glass>
 
         <div className="space-y-6">
-          <LivePosition view={preview} tag="PREVIEW" policyId={deployment?.vaultHash} />
+          <LivePosition view={preview} preview policyId={deployment?.vaultHash} />
           <Glass className="overflow-hidden">
             <GlassHead title="Unlock curve" meta="linear, floored per block" />
             <div className="px-3 pb-4 pt-2">
