@@ -133,3 +133,6 @@ export const explorer = {
 };
 
 export const FAUCET_URL = "https://docs.cardano.org/cardano-testnets/tools/faucet";
+
+/** Leftur's MCP server for AI agents (frontend/api/mcp.ts), served next to the app. */
+export const MCP_URL = String(import.meta.env.VITE_MCP_URL || "https://leftur.vercel.app/api/mcp");

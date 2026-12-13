@@ -28,6 +28,7 @@ const moreLinks = [
 const landingLinks = [
   { id: "lifecycle", label: "How it works" },
   { id: "pricing", label: "Pricing" },
+  { id: "agents", label: "AI agents" },
   { id: "refusals", label: "Security" },
   { id: "fees", label: "Fees" },
   { id: "faq", label: "FAQ" },

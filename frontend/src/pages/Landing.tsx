@@ -4,6 +4,7 @@ import { AtomicSwap } from "../components/AtomicSwap";
 import { LogoMark, STACK, StackLogos } from "../components/StackLogos";
 import { Transcript } from "../components/Transcript";
 import { Button, Display, Glass, GlassHead, Pill, SectionHead } from "../components/ui";
+import { AgentsPill, AgentsSection } from "../components/AgentsSection";
 import { isDeployed } from "../lib/deployment";
 import { YieldCalculator } from "./landing/YieldCalculator";
 import { CountUp, ScrollVest, useReveal } from "../lib/motion";
@@ -116,6 +117,10 @@ const FEES = [
 
 const FAQ: [string, ReactNode][] = [
   [
+    "Can an AI agent use Leftur?",
+    "Yes. Leftur runs an MCP server that Claude, Codex, Cursor, Grok, Antigravity and other agents connect to with one URL and no key. An agent can list streams, quote a price and prepare a create, claim, split, listing, purchase or offer for your address. It never holds a key: the transaction opens in Leftur, or in your wallet, for you to check and sign.",
+  ],
+  [
     "What exactly does a buyer get?",
     "The Position NFT. Whoever holds it can claim from the vault: everything already vested but unclaimed at once, the rest as it unlocks. The schedule is in the vault's datum and cannot change.",
   ],
@@ -192,6 +197,9 @@ export function Landing() {
               <Button to="/verify" size="lg" variant="ghost">
                 See the proof →
               </Button>
+            </div>
+            <div className="mt-6">
+              <AgentsPill />
             </div>
             <div className="mt-12 border-t border-white/[0.06] pt-5">
               <div className="label">Runs on</div>
@@ -342,9 +350,18 @@ export function Landing() {
         </div>
       </Section>
 
-      {/* 05 Refusals */}
+      {/* 05 AI agents */}
+      <Section id="agents" className="!pt-0">
+        <SectionHead index="05" label="AI agents · MCP" title="Your AI agent finds the yield." accent="You sign.">
+          Leftur runs a Model Context Protocol server. Claude, Codex, Cursor, Grok, Antigravity or any MCP client can read
+          every stream, price it and prepare the transaction for your wallet. Nothing moves until you approve it.
+        </SectionHead>
+        <AgentsSection />
+      </Section>
+
+      {/* 06 Refusals */}
       <Section id="refusals" className="!pt-0">
-        <SectionHead index="05" label="Security" title="The validator refuses." accent="Not the app.">
+        <SectionHead index="06" label="Security" title="The validator refuses." accent="Not the app.">
           A refused trade is not an error message from our server. It is a transaction that cannot be built, because the
           ledger would reject it. Each line below is an Aiken test that tries the attack and must fail.
         </SectionHead>
@@ -379,7 +396,7 @@ export function Landing() {
 
       {/* 06 Fees */}
       <Section id="fees" className="!pt-0">
-        <SectionHead index="06" label="Business model" title="How Leftur" accent="makes money.">
+        <SectionHead index="07" label="Business model" title="How Leftur" accent="makes money.">
           Two fees, both enforced on-chain and paid to the treasury address stored in the contracts-library Settings
           datum. Neither can be skipped by building the transaction by hand.
         </SectionHead>
@@ -408,9 +425,9 @@ export function Landing() {
         </Glass>
       </Section>
 
-      {/* 07 Built on */}
+      {/* 08 Built on */}
       <Section id="stack" className="!pt-0">
-        <SectionHead index="07" label="Built on" title="The library does the maths." accent="We add the market.">
+        <SectionHead index="08" label="Built on" title="The library does the maths." accent="We add the market.">
           Leftur calls IOG's contracts-library unmodified for every unlock calculation, and keeps its own code to the
           Position NFT and the market.
         </SectionHead>
@@ -438,9 +455,9 @@ export function Landing() {
         </div>
       </Section>
 
-      {/* 08 Today */}
+      {/* 09 Today */}
       <Section id="status" className="!pt-0">
-        <SectionHead index="08" label="Status" title="What runs today," accent="and what does not yet." />
+        <SectionHead index="09" label="Status" title="What runs today," accent="and what does not yet." />
         <div className="mt-12 grid gap-3 md:grid-cols-2" data-rv="stagger">
           <Glass className="lift p-6">
             <Pill tone="live" dot>
@@ -458,6 +475,7 @@ export function Landing() {
                 "Streams in ADA or any native token your wallet holds",
                 "Every Position NFT shows up in wallets as a certificate",
                 "Revenue read from the chain, and an Attack lab that tries to cheat the validators",
+                "An MCP server: Claude, Codex, Cursor and other AI agents read the market and prepare transactions you sign",
                 "Asks in ADA or any native asset, with an optional expiry",
                 "Fees and pause read from a contracts-library Settings UTxO",
                 "Full lifecycle on a Yaci DevKit devnet in every test run",
