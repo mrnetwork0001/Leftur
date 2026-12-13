@@ -55,6 +55,14 @@ describe("position certificate", () => {
     expect(svg).toContain("1,250.5 ADA");
     expect(svg).toContain("2027-01-15");
   });
+
+  it("writes a token amount in display units with its ticker", () => {
+    const usdm = "c48cbb3d5e57ed56e276bc45f99ab39abe94e6cd7ac39fb402da47ad0014df105553444d";
+    const at = (unit: string, total: bigint) => certificateSvg({ position: "ab".repeat(32), unit, total, end: 1_800_000_000_000 });
+    expect(at(usdm, 1_500_000n)).toContain("1.5 USDM");
+    // A token with no known decimals shows its name and whole units.
+    expect(at("00".repeat(28) + Buffer.from("tLFT").toString("hex"), 250_000n)).toContain("250,000 tLFT");
+  });
 });
 
 describe("datum codecs round-trip", () => {

@@ -34,6 +34,8 @@ import {
 import { blake2b } from "@noble/hashes/blake2b";
 
 import { bundledBlueprint } from "./blueprint.generated.js";
+import { bundledDeployments } from "./deployments.generated.js";
+import { knownTokens, nameFromUnit, type TokenInfo } from "./tokens.js";
 import { feeOf, requiredRemainder } from "./pricing.js";
 
 // Framework-agnostic Leftur bindings: script derivation, datum codecs,
@@ -202,11 +204,22 @@ export type CertificateInfo = {
 
 const chunk64 = (text: string): string[] => text.match(/.{1,64}/g) ?? [];
 
+// Tokens whose ticker and decimals are known without a network call: the Mainnet
+// stablecoins and each test network's test stablecoin. Units are unique per
+// policy, so one table serves every network.
+const certificateTokens: Map<string, TokenInfo> = new Map([
+  ...knownTokens("mainnet"),
+  ...Object.values(bundledDeployments).flatMap((d) => [...knownTokens("", d?.testStablecoin)]),
+]);
+
 function certificateAmount(unit: string, total: bigint): string {
-  if (unit !== "lovelace") return `${total.toString()} units`;
-  const whole = total / 1_000_000n;
-  const frac = (total % 1_000_000n).toString().padStart(6, "0").replace(/0+$/, "");
-  return `${whole.toLocaleString("en-US")}${frac ? `.${frac}` : ""} ADA`;
+  const known = unit === "lovelace" ? { ticker: "ADA", decimals: 6 } : certificateTokens.get(unit);
+  const ticker = known?.ticker ?? nameFromUnit(unit);
+  const decimals = BigInt(known?.decimals ?? 0);
+  const scale = 10n ** decimals;
+  const whole = total / scale;
+  const frac = decimals > 0n ? (total % scale).toString().padStart(Number(decimals), "0").replace(/0+$/, "") : "";
+  return `${whole.toLocaleString("en-US")}${frac ? `.${frac}` : ""} ${ticker}`;
 }
 
 /** The certificate image: a small self-contained SVG. */
