@@ -474,8 +474,13 @@ export type LefturInput = {
   network: NetworkInput;
   networkId: 0 | 1;
   settings: SettingsRef;
-  /** Needed only to build transactions. */
-  wallet?: TxWallet;
+  /**
+   * Needed only to build transactions: a CIP-30 or Mesh wallet, or a bech32 address on its
+   * own. Given an address, the SDK reads its UTxOs from the provider and builds the
+   * transaction unsigned, for that address's owner to sign elsewhere (an AI agent prepares
+   * a transaction this way without holding a key).
+   */
+  wallet?: TxWallet | string;
 };
 
 export type CreateStreamInput = {
@@ -496,7 +501,7 @@ export class LefturContract {
   readonly scripts: LefturScripts;
   readonly settings: SettingsRef;
   private readonly provider: LefturProvider;
-  private readonly wallet?: TxWallet;
+  private readonly wallet?: TxWallet | string;
   private readonly builder: TxBuilder;
   private readonly networkId: 0 | 1;
 
@@ -525,7 +530,7 @@ export class LefturContract {
     return this.scripts.vault.hash;
   }
 
-  private requireWallet(): TxWallet {
+  private requireWallet(): TxWallet | string {
     if (!this.wallet) throw new Error("A wallet is required to build transactions");
     return this.wallet;
   }
@@ -536,7 +541,7 @@ export class LefturContract {
    * on chain before the wallet lists it. When the chain already shows the NFT at the wallet's
    * address, ask the wallet again for up to `waitMs` before giving up.
    */
-  private async readHolding(wallet: TxWallet, unit: string, missing: string, waitMs = 45_000) {
+  private async readHolding(wallet: TxWallet | string, unit: string, missing: string, waitMs = 45_000) {
     const deadline = Date.now() + waitMs;
     for (;;) {
       const payer = await this.builder.readPayer(wallet);
