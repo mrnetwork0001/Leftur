@@ -102,6 +102,41 @@ transaction by hand.
 - Fee revenue grows with stream volume (creation fee) and with secondary
   turnover (trade fee).
 
+### Where the ADA goes in a sale or an accepted offer
+
+Every Cardano output must hold a minimum amount of ADA, so a Position NFT never
+moves alone: about 1.3 to 1.7 ADA travels with it. The rule is the same for
+both ways of selling a position: **the ADA beside the NFT moves with the NFT**,
+and the network fee is paid by whoever submits the transaction.
+
+**Accepted offer.** Measured on Preprod: a 9 ADA offer
+([`79fa041c…`](https://preprod.cardanoscan.io/transaction/79fa041ce856f2680ddcaee52d9945316071c0ba07bc1486d3b627dca8ffec25))
+accepted by the holder
+([`016f2226…`](https://preprod.cardanoscan.io/transaction/016f222614f85d256806745f3f8353d991e9e6ed83d4d75a884de727b4893015)).
+
+| Part of the 9 ADA offer | ADA |
+|-------------------------|-----|
+| Treasury (0.5 % fee is 0.045 ADA, raised to the 1.5 ADA output minimum) | 1.500000 |
+| Sent with the Position NFT to the bidder | 1.469710 |
+| Network fee, paid by the holder who accepts | 0.300869 |
+| **Net increase in the holder's wallet** | **5.729421** |
+
+The holder's wallet goes up by less than "offer minus fee". That is because the
+ADA that sat with the NFT in the holder's wallet now leaves with it, and the
+holder pays the network fee for accepting. The validator checks the holder's and
+the treasury's shares. The arithmetic above matches the transaction to the
+lovelace.
+
+**Bought listing.** Listing locks the NFT at the market with about 1.7 ADA. On
+an earlier Preprod purchase
+([`edf3ec9f…`](https://preprod.cardanoscan.io/transaction/edf3ec9f26412c933a39cda1472cebcb944f823958a1dde7520b8f7028ad7971)),
+the seller received the ask minus the fee (6.965 ADA of a 7 ADA ask, with 1.5 ADA
+to the treasury), but that 1.73 ADA deposit went to the buyer's change. The SDK
+now returns the deposit to the seller in the same output as the payment. The
+market validator requires *at least* the ask minus the fee for the seller, so no
+script changed. The buyer funds the minimum ADA that travels with the NFT, and
+that ADA stays in the buyer's wallet with the position.
+
 ## Deployments
 
 Leftur is deployed on **Preprod** (required) and on **Mainnet**. On each, a
