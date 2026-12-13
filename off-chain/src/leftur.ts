@@ -530,6 +530,34 @@ export class LefturContract {
     return this.wallet;
   }
 
+  /**
+   * The wallet's UTxOs with the one holding `unit`. A browser wallet's own view can trail the
+   * chain by a block or two, so a Position NFT that was just minted, bought or split can be
+   * on chain before the wallet lists it. When the chain already shows the NFT at the wallet's
+   * address, ask the wallet again for up to `waitMs` before giving up.
+   */
+  private async readHolding(wallet: TxWallet, unit: string, missing: string, waitMs = 45_000) {
+    const deadline = Date.now() + waitMs;
+    for (;;) {
+      const payer = await this.builder.readPayer(wallet);
+      const nftUtxo = payer.utxos.find((u) => holds(u.value, unit));
+      if (nftUtxo) return { ...payer, nftUtxo };
+      let onChain = false;
+      try {
+        onChain = (await this.provider.fetchAddressUTxOs(payer.changeAddress)).some((u) =>
+          u.output.amount.some((a) => a.unit === unit && BigInt(a.quantity) > 0n),
+        );
+      } catch {
+        onChain = false;
+      }
+      if (!onChain) throw new Error(missing);
+      if (Date.now() > deadline) {
+        throw new Error("The chain shows the Position NFT in this wallet, but the wallet has not caught up yet. Wait a few seconds and try again.");
+      }
+      await new Promise((r) => setTimeout(r, 3_000));
+    }
+  }
+
   private script(s: Script) {
     return { code: s.code, version: LANGUAGE_VERSION };
   }
@@ -810,9 +838,11 @@ export class LefturContract {
     firstTotal: bigint,
   ): Promise<{ built: BuiltTx; positions: [string, string]; units: [string, string] }> {
     const wallet = this.requireWallet();
-    const { utxos, changeAddress } = await this.builder.readPayer(wallet);
-    const nftUtxo = utxos.find((u) => holds(u.value, stream.unit));
-    if (!nftUtxo) throw new Error("This wallet does not hold the stream's Position NFT");
+    const { utxos, changeAddress, nftUtxo } = await this.readHolding(
+      wallet,
+      stream.unit,
+      "This wallet does not hold the stream's Position NFT",
+    );
     const d = stream.datum;
     const whole = d.bundle[0]!.total;
     if (firstTotal <= 0n || firstTotal >= whole) throw new Error("The split amount must be between 0 and the stream's total");
@@ -920,9 +950,11 @@ export class LefturContract {
    */
   async acceptOffer(offer: Offer, now: number): Promise<{ built: BuiltTx; fee: bigint }> {
     const wallet = this.requireWallet();
-    const { utxos } = await this.builder.readPayer(wallet);
-    const nftUtxo = utxos.find((u) => holds(u.value, offer.unit));
-    if (!nftUtxo) throw new Error("This wallet does not hold the Position NFT the offer is for");
+    const { utxos, nftUtxo } = await this.readHolding(
+      wallet,
+      offer.unit,
+      "This wallet does not hold the Position NFT the offer is for",
+    );
     const { utxo: settingsUtxo, params } = await this.fetchParams();
     if (params.paused) throw new Error("The protocol is paused");
     const d = offer.datum;
@@ -988,9 +1020,11 @@ export class LefturContract {
    */
   async claim(stream: Stream, now: number): Promise<{ built: BuiltTx; final: boolean; claimed: Record<string, bigint> }> {
     const wallet = this.requireWallet();
-    const { utxos, changeAddress } = await this.builder.readPayer(wallet);
-    const nftUtxo = utxos.find((u) => holds(u.value, stream.unit));
-    if (!nftUtxo) throw new Error("This wallet does not hold the stream's Position NFT");
+    const { utxos, changeAddress, nftUtxo } = await this.readHolding(
+      wallet,
+      stream.unit,
+      "This wallet does not hold the stream's Position NFT",
+    );
 
     const d = stream.datum;
     const final = now >= d.end;
@@ -1050,10 +1084,8 @@ export class LefturContract {
     expiry?: number | null;
   }): Promise<BuiltTx> {
     const wallet = this.requireWallet();
-    const { utxos, changeAddress } = await this.builder.readPayer(wallet);
     const unit = this.positionPolicy + input.position;
-    const nftUtxo = utxos.find((u) => holds(u.value, unit));
-    if (!nftUtxo) throw new Error("This wallet does not hold that Position NFT");
+    const { utxos, changeAddress, nftUtxo } = await this.readHolding(wallet, unit, "This wallet does not hold that Position NFT");
     if (input.askAmount <= 0n) throw new Error("Ask must be positive");
     const datum: ListingDatum = {
       position: input.position,
