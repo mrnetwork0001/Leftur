@@ -447,3 +447,8 @@ leftur/
   each.
 - [`FEEDBACK.md`](FEEDBACK.md): developer-experience notes on cardano-init,
   contracts-library, Aiken, MeshJS and Yaci DevKit.
+
+## License
+
+[Apache-2.0](LICENSE), the same licence as contracts-library, MeshJS and
+Aiken's standard library. Copyright 2026 Netlayer Labs.

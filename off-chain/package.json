@@ -1,6 +1,7 @@
 {
   "name": "leftur-off-chain",
   "version": "0.0.0",
+  "license": "Apache-2.0",
   "description": "Leftur off-chain SDK (MeshJS): vesting streams, Position NFTs and the discount market",
   "type": "module",
   "main": "./dist/index.js",
