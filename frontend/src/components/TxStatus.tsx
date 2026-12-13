@@ -34,14 +34,18 @@ export function useTx() {
       // A block takes 20 to 90 seconds. Poll until the transaction is in one, then refetch
       // (twice: indexers can serve the transaction before the UTxOs it made).
       let tries = 0;
-      // In a block once the wallet holds an output of it (the change). Asking for the transaction
-      // itself answers 404 until then, so that is only the fallback after a minute.
+      // In a block once the provider shows it: either an output of it at the wallet (the change),
+      // or the transaction itself (404 until then). Ask both each round and take the first.
       const seen = async () => {
         if (!provider) throw new Error("no provider");
-        if (address && tries <= 12) {
-          const utxos = await provider.fetchAddressUTxOs(address);
-          if (!utxos.some((u) => u.input.txHash === hash)) throw new Error("not yet");
-        } else await provider.fetchTxInfo(hash);
+        const checks: Promise<unknown>[] = [provider.fetchTxInfo(hash)];
+        if (address)
+          checks.push(
+            provider.fetchAddressUTxOs(address).then((utxos) => {
+              if (!utxos.some((u) => u.input.txHash === hash)) throw new Error("not yet");
+            }),
+          );
+        await Promise.any(checks);
       };
       const poll = () => {
         tries += 1;
@@ -54,11 +58,11 @@ export function useTx() {
             for (const ms of [4_000, 10_000, 20_000, 35_000]) setTimeout(bump, ms);
           })
           .catch(() => {
-            if (tries < 60) setTimeout(poll, 5_000);
+            if (tries < 100) setTimeout(poll, 3_000);
             else bump();
           });
       };
-      setTimeout(poll, 8_000);
+      setTimeout(poll, 5_000);
       return hash;
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
