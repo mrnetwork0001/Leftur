@@ -66,6 +66,10 @@ Beyond the basic lifecycle:
   on-chain picture, so wallets show it as a vesting certificate.
 - **Revenue page.** The app reads the fees the treasury has earned straight
   from the chain.
+- **AI agents.** Leftur runs an MCP server, so Claude, Codex, Cursor, Grok
+  or Antigravity can read the market and prepare transactions. The person
+  still signs every one in their own wallet. See
+  [Use Leftur from an AI agent](#use-leftur-from-an-ai-agent-mcp).
 - **Attack lab.** The app builds the attacks from `SECURITY.md` against a
   live listing and shows the validator refusing each one. Nothing is signed
   or submitted. It found a real bug during development (threat 9 in
@@ -265,10 +269,60 @@ just frontend      # build, install, serve http://localhost:5173
     the terms its vault enforces, and claim, list, buy or cancel.
   - `/create`: lock ADA and mint a Position NFT, with a live preview.
   - `/portfolio`: your positions, claimable to the second, and your listings.
+  - `/payroll`: open up to 40 streams for a team in one transaction.
+  - `/revenue`: the fees the treasury has earned, read from the chain.
+  - `/attacks`: the attack lab.
   - `/verify`: each claim next to its validator, its tests and its Preprod
     transaction, plus live checks of the Settings UTxO.
+  - `/docs`: the user guide, the SDK, the CLI and the MCP setup.
+- **Network.** Preprod is the default. The header switch moves the whole app
+  to Mainnet (green) and back to Preprod (amber).
+- **Guided tour.** A short tour starts on the first visit to `/exchange`. The
+  **Tour** button in the header replays it, and `?tour=1` on any page starts it.
 
 [`DEMO.md`](DEMO.md) walks through the whole lifecycle in about five minutes.
+
+## Use Leftur from an AI agent (MCP)
+
+Leftur serves a [Model Context Protocol](https://modelcontextprotocol.io)
+server over HTTP at `<app-url>/api/mcp`. It holds no keys. An agent can read
+the market, quote a stream and prepare a transaction, and the person signs it
+in their own wallet.
+
+| Agent | Setup |
+|---|---|
+| Claude Code | `claude mcp add --transport http leftur <app-url>/api/mcp` |
+| Claude app | Settings → Connectors → Add custom connector, paste the URL |
+| Codex | `codex mcp add leftur --url <app-url>/api/mcp` |
+| Cursor | `~/.cursor/mcp.json`: `{"mcpServers": {"leftur": {"url": "<app-url>/api/mcp"}}}` |
+| Antigravity | MCP Servers → View raw config: `{"mcpServers": {"leftur": {"serverUrl": "<app-url>/api/mcp"}}}` |
+| Grok (xAI API) | `"tools": [{"type": "mcp", "server_label": "leftur", "server_url": "<app-url>/api/mcp"}]` |
+
+Tools (every one takes `network`, `preprod` by default):
+
+| Tool | What it does |
+|---|---|
+| `get_protocol` | Script addresses, fee rates, pause flag, and counts of streams, listings and offers |
+| `list_streams` | Streams for sale or all streams, sorted by APY, discount, end date or size |
+| `get_stream` | One stream: its schedule, what is claimable now, its listing and its open offers |
+| `quote_stream` | What a buyer gets at a given price: face value, discount, implied APY, the fee and what the seller receives |
+| `get_wallet` | Any address: its ADA, the positions it holds and can claim, its listings and its offers |
+| `get_revenue` | The fees the treasury has earned, read from the chain |
+| `prepare_transaction` | Builds a create, claim, split, list, cancel, buy, or an offer (make, accept, withdraw) for the person's address |
+
+`prepare_transaction` builds the transaction against the live chain and
+returns a summary, the unsigned CBOR and an `approve_url`. The link opens the
+matching page in the app with the details already filled in (for example
+`/stream/<position>?action=buy`), so the person checks the terms and signs
+in their own wallet. Nothing is signed or submitted by the server.
+
+Example prompt: *"Which Leftur stream for sale on Preprod has the best APY?
+Quote it, then prepare the buy for my wallet addr_test1…"*
+
+The server is `off-chain/src/mcp.ts` (exported as `leftur-off-chain/mcp`),
+mounted as a Vercel function in `frontend/api/mcp.ts`. `handleMcpHttp` takes
+a standard `Request` and returns a `Response`, so any server that speaks the
+Fetch API can host it.
 
 ## Build and test
 
@@ -313,9 +367,9 @@ The off-chain CLI also drives each step by hand. See
 ```
 leftur/
 ├── on-chain/      Aiken validators: leftur_vault (Position NFT policy + vault), leftur_market, leftur_offer
-├── off-chain/     MeshJS SDK (LefturContract), CLI, lifecycle runner, tests
+├── off-chain/     MeshJS SDK (LefturContract), CLI, MCP server, lifecycle runner, tests
 ├── devnet/        Yaci DevKit devnet + end-to-end test harness
-├── frontend/      Vite + React + Tailwind dApp (Preprod and Mainnet)
+├── frontend/      Vite + React + Tailwind dApp (Preprod and Mainnet), api/mcp.ts for agents
 ├── deployments/   Script hashes and tx hashes per network
 ├── blueprint/     CIP-57 blueprint (build output of on-chain/)
 └── spec/          Protocol specification
