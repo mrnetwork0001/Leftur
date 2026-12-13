@@ -10,8 +10,9 @@
 //      script hashes, transaction hashes for the Cardanoscan links).
 //   2. Counts the Aiken tests in on-chain/validators, reads the first commit
 //      from git (read-only), and fills {{TESTS_*}} and {{FIRST_COMMIT*}}.
-//   3. Inlines the fonts (pitch/fonts) and logos (frontend/public/logos) as
-//      data URIs, so rendering needs no network access.
+//   3. Inlines the fonts (pitch/fonts), logos (frontend/public/logos) and
+//      images (pitch/images: screenshots, team photo, QR code) as data URIs,
+//      so rendering needs no network access.
 //   4. Renders one 1920x1080 page per slide with Playwright driving Chrome.
 //
 // It stops with an error, and writes no PDF, if any value is missing or
@@ -133,7 +134,7 @@ function firstCommit() {
 
 // --------------------------------------------------------------------- assets
 
-const MIME = { svg: "image/svg+xml", png: "image/png", woff2: "font/woff2" };
+const MIME = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", woff2: "font/woff2" };
 function dataUri(file) {
   if (!existsSync(file)) fail(`missing asset ${file}`);
   const ext = file.split(".").pop();
@@ -164,6 +165,7 @@ html = html.replace(/<!--[\s\S]*?-->/g, "");
 html = html.replace(/\{\{([A-Z]+):([^}]+)\}\}|\{\{([A-Z0-9_]+)\}\}/g, (m, kind, file, key) => {
   if (kind === "FONT") return dataUri(join(HERE, "fonts", file));
   if (kind === "ASSET") return dataUri(join(ROOT, "frontend", "public", "logos", file));
+  if (kind === "IMG") return dataUri(join(HERE, "images", file));
   if (kind) fail(`unknown placeholder ${m}`);
   if (!(key in values) || !values[key]) fail(`no value for placeholder ${m}`);
   return values[key];
@@ -209,18 +211,21 @@ try {
       .map((s, i) => {
         const frame = s.getBoundingClientRect();
         const foot = s.querySelector(".foot").getBoundingClientRect();
-        let bad = s.scrollHeight > s.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1;
+        const why = [];
+        if (s.scrollHeight > s.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1) why.push("slide scrolls");
         for (const el of s.querySelectorAll(".body *")) {
           const r = el.getBoundingClientRect();
-          if (r.width && (r.bottom > foot.top - 4 || r.right > frame.right - 40)) bad = true;
+          if (r.width && (r.bottom > foot.top - 4 || r.right > frame.right - 40)) {
+            why.push(`<${el.tagName.toLowerCase()} class="${el.getAttribute("class") ?? ""}"> bottom ${Math.round(r.bottom - frame.top)} right ${Math.round(r.right - frame.left)}`);
+          }
         }
-        return bad ? i + 1 : 0;
+        return why.length ? `slide ${i + 1}: ${why.slice(0, 3).join("; ")}` : "";
       })
       .filter(Boolean),
   );
   if (overflow.length) {
     await browser.close();
-    fail(`content overflows on slide(s) ${overflow.join(", ")}`);
+    fail(`content overflows:\n  ${overflow.join("\n  ")}`);
   }
 
   if (PNG_DIR) {
