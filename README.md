@@ -3,7 +3,8 @@
 **A liquid secondary market for locked vesting streams on Cardano.**
 
 Leftur turns a linear vesting stream into an asset that can be traded. A
-sponsor locks ADA or a native token in a vault that vests linearly, and mints
+sponsor locks ADA, a USD stablecoin (USDM, DJED, iUSD, USDA) or any native
+token in a vault that vests linearly, and mints
 a 1-of-1 **Position NFT** for it. Whoever holds the NFT claims what has
 vested. A holder who needs liquidity today can sell the NFT below face value
 in a single atomic transaction. The buyer gets a fixed yield with no
@@ -62,6 +63,15 @@ Beyond the basic lifecycle:
 - **Offers.** A buyer locks a bid for a specific Position NFT in
   `leftur_offer`. The holder accepts in one transaction that delivers the NFT
   to the bidder and the fee to the treasury, or the bidder withdraws.
+- **Stablecoin streams.** A stream can lock USDM, DJED, iUSD or USDA, so a DAO
+  can pay contributors in dollars and a buyer earns a fixed dollar yield. The
+  app reads each token's decimals from Cardano's token registry and tags
+  stablecoins wherever they appear.
+- **Swap.** `/swap` swaps ADA and those stablecoins through the
+  [Minswap aggregator](https://docs.minswap.org/developer/aggregator-api),
+  showing a quote from each Cardano DEX it reaches (Minswap, SundaeSwap,
+  WingRiders, Splash, CSwap, VyFi, MuesliSwap, Danogo). The user picks one and
+  signs in their own wallet. Leftur adds no fee and never holds the funds.
 - **Certificate.** Every Position NFT carries CIP-25 metadata with a small
   on-chain picture, so wallets show it as a vesting certificate.
 - **Revenue page.** The app reads the fees the treasury has earned straight
@@ -201,6 +211,12 @@ Source: [`deployments/preprod.json`](deployments/preprod.json).
 | Demo listing: token stream for ADA | [`f57f70b4f5…a50b8f`](https://preprod.cardanoscan.io/transaction/f57f70b4f53c6d6f2c7684c08988e763da513e8af6ddd59ba09ff73bc6a50b8f) |
 | Demo offer on an unlisted stream | [`c376d1b1c2…3dd329`](https://preprod.cardanoscan.io/transaction/c376d1b1c2c6162515778d44fffe6a2d8b7067f59920054218eb6210ca3dd329) |
 | Demo offer under a listing's ask | [`91e1dac996…3ffefa`](https://preprod.cardanoscan.io/transaction/91e1dac996c8a2ba07d9fb6ad62772ffb4fec26f22d2a283ed0f6cfdd03ffefa) |
+| tUSD test stablecoin minted (worth nothing) | [`3ca7f26a08…f59531`](https://preprod.cardanoscan.io/transaction/3ca7f26a086907fa18285e1a34a42f6f06d3758e3f04185ecbe25cb81bf59531) |
+| tUSD stream created | [`50920d9747…c48bbd`](https://preprod.cardanoscan.io/transaction/50920d9747b14c86cc861c844c1814df98d98bc4a5bdf6c65dbbf04a1dc48bbd) |
+| tUSD partial claim | [`117e99f51e…b627fd`](https://preprod.cardanoscan.io/transaction/117e99f51ef539b3002cd15114322fb85e0c2c796dbf4c9db9f1744fdbb627fd) |
+| tUSD stream listed for tUSD | [`8046b3ac09…2fcd18`](https://preprod.cardanoscan.io/transaction/8046b3ac09d2dc915347e5466b4a435a1c24021ebc1069f3a3d5c605e02fcd18) |
+| tUSD stream bought (fee to treasury in tUSD) | [`79a1cf4078…7c4475`](https://preprod.cardanoscan.io/transaction/79a1cf4078020c7abe11fd79cd4013c65760239192d5b65e70e4aede5b7c4475) |
+| tUSD final claim, NFT burned | [`e4c7e1485e…99c22a`](https://preprod.cardanoscan.io/transaction/e4c7e1485e0f0d524a5ed746ce9b8bbb6bf8f181f57d0be2cc2f1e616699c22a) |
 
 ### Mainnet
 
@@ -242,6 +258,10 @@ Source: [`deployments/mainnet.json`](deployments/mainnet.json).
 
 The Mainnet run used 5 ADA.
 
+| Swap page route, on Mainnet | Transaction |
+|-----------------------------|-------------|
+| 20 ADA → 2.530201 USDM through Danogo, via the Minswap aggregator | [`cf3c355d8c…5c1544`](https://cardanoscan.io/transaction/cf3c355d8c0744cc35cae77429e235c31164c71f788917834d9718afe75c1544) |
+
 ## Run the app (Preprod), one command
 
 Prerequisites: [just](https://just.systems),
@@ -269,6 +289,8 @@ just frontend      # build, install, serve http://localhost:5173
     the terms its vault enforces, and claim, list, buy or cancel.
   - `/create`: lock ADA and mint a Position NFT, with a live preview.
   - `/portfolio`: your positions, claimable to the second, and your listings.
+  - `/swap`: swap ADA and USD stablecoins, compared across Cardano DEXes
+    (Mainnet).
   - `/payroll`: open up to 40 streams for a team in one transaction.
   - `/revenue`: the fees the treasury has earned, read from the chain.
   - `/attacks`: the attack lab.
@@ -361,7 +383,12 @@ just smoke-preprod 12          # full lifecycle over a 12-minute stream; record 
 The off-chain CLI also drives each step by hand. See
 `just -f off-chain/Justfile --list` for `create`, `batch`, `claim`, `split`,
 `list`, `buy`, `cancel`, `offer`, `accept`, `withdraw`, `streams`,
-`listings`, `offers`, `pause` and `unpause`.
+`listings`, `offers`, `pause` and `unpause`. Token streams use
+`create-token <token> <amount> <minutes>` and
+`list-token <position> <amount> <token>`, where a token is a ticker (`USDM`,
+`DJED`, `iUSD`, `USDA` on Mainnet, `tUSD` on Preprod) or a full unit, with
+amounts in display units. `mint-test-usd` mints Preprod's tUSD and
+`token-smoke` runs the whole lifecycle in a token.
 
 ## Repository layout
 

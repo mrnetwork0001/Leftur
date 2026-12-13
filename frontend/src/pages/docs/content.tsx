@@ -471,6 +471,48 @@ just test    # 121 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit 
           </>
         ),
       },
+      {
+        slug: "stablecoins-and-swap",
+        title: "Stablecoins and",
+        accent: "the swap.",
+        blurb: "Stream USDM, DJED, iUSD or USDA, and swap ADA for them.",
+        body: () => (
+          <>
+            <h2>Stablecoin streams</h2>
+            <p>
+              A stream can lock ADA, a USD stablecoin or any other native token. On Mainnet the create page lists ADA,{" "}
+              <strong>USDM</strong>, <strong>DJED</strong>, <strong>iUSD</strong> and <strong>USDA</strong>, each matched by its
+              full policy id and asset name, so a lookalike token with the same ticker is never picked. A DAO paying
+              contributors in dollars locks USDM, and a buyer of that stream earns a fixed yield in dollars, with no ADA price
+              risk.
+            </p>
+            <p>
+              Amounts use each token's registered decimals (6 for all four), read from Cardano's token registry. The trade
+              fee on a stablecoin listing is paid in the stablecoin, with the ledger's minimum ADA alongside. On Preprod there
+              are no real stablecoins: <strong>tUSD</strong> is a test token Leftur minted, worth nothing, tagged as such
+              everywhere.
+            </p>
+            <h2>Swap</h2>
+            <ol>
+              <li>
+                Open <Link to="/swap">Swap</Link>, pick ADA and a stablecoin, and enter the amount. Each Cardano DEX the
+                Minswap aggregator reaches (Minswap, SundaeSwap, WingRiders, Splash, CSwap, VyFi, MuesliSwap, Danogo) quotes
+                the same swap. The best one is selected; you can pick another.
+              </li>
+              <li>The aggregator builds the transaction for your address. Your wallet shows it, and you sign.</li>
+              <li>
+                If the price moves past your slippage, the swap does not go through at the worse price. Leftur adds no fee
+                and never holds your funds.
+              </li>
+            </ol>
+            <p>
+              Swaps use Mainnet liquidity, so on Preprod the page shows live Mainnet prices and a switch. The aggregator
+              charges 0.1% of the ADA side, at least 0.85 ADA, and some DEXes add a batcher fee and a deposit that comes back.
+              The page shows each before you sign.
+            </p>
+          </>
+        ),
+      },
     ],
   },
   {
@@ -782,6 +824,14 @@ just return-smoke mainnet    # recover a helper wallet's funds if a run stopped`
             <p>
               Operating: <code>pause</code> / <code>unpause</code>, <code>streams</code>, <code>listings</code>,{" "}
               <code>offers</code>, <code>recover &lt;position&gt;</code>. See <code>just -f off-chain/Justfile --list</code>.
+            </p>
+            <pre>{`create-token USDM 250 43200       # a 30-day stream of 250 USDM (amounts in display units)
+list-token <position> 240 USDM    # list it with an ask in USDM
+mint-test-usd 100000              # Preprod only: mint tUSD, a test token worth nothing
+token-smoke tUSD 1000 12          # the whole lifecycle in a token, every tx recorded`}</pre>
+            <p>
+              A token is ADA, a ticker (<code>USDM</code>, <code>DJED</code>, <code>iUSD</code>, <code>USDA</code> on Mainnet,{" "}
+              <code>tUSD</code> on Preprod) or a full unit. On Mainnet each spending command asks you to confirm.
             </p>
           </>
         ),
