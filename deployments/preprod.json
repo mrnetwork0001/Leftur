@@ -37,7 +37,17 @@
     "seed-list-4": "e6649b53a614988434d69721779a1f4ccaf85ec136037890099a0ac847d2b8d6",
     "seed-list-6": "f57f70b4f53c6d6f2c7684c08988e763da513e8af6ddd59ba09ff73bc6a50b8f",
     "seed-offer-1": "c376d1b1c2c6162515778d44fffe6a2d8b7067f59920054218eb6210ca3dd329",
-    "seed-offer-2": "91e1dac996c8a2ba07d9fb6ad62772ffb4fec26f22d2a283ed0f6cfdd03ffefa"
+    "seed-offer-2": "91e1dac996c8a2ba07d9fb6ad62772ffb4fec26f22d2a283ed0f6cfdd03ffefa",
+    "tusd-mint": "3ca7f26a086907fa18285e1a34a42f6f06d3758e3f04185ecbe25cb81bf59531",
+    "tusd-mint-user-wallet": "03c8e871450447ef5866fdbb22aa954d65edd4ff2ccf6869e336e982ef382f61",
+    "tusd-fund": "1af8c20aba349de49249b6c2346337783afb79588ff064dcec8e65432042a88f",
+    "tusd-create": "50920d9747b14c86cc861c844c1814df98d98bc4a5bdf6c65dbbf04a1dc48bbd",
+    "tusd-claim": "117e99f51ef539b3002cd15114322fb85e0c2c796dbf4c9db9f1744fdbb627fd",
+    "tusd-list": "8046b3ac09d2dc915347e5466b4a435a1c24021ebc1069f3a3d5c605e02fcd18",
+    "tusd-buy": "79a1cf4078020c7abe11fd79cd4013c65760239192d5b65e70e4aede5b7c4475",
+    "tusd-final-claim": "e4c7e1485e0f0d524a5ed746ce9b8bbb6bf8f181f57d0be2cc2f1e616699c22a",
+    "tusd-cli-create": "adf09f0048d959767d16040ede42cd631c9db3100477e85ddbc0e5c3b4905ce7",
+    "tusd-cli-list": "47146422a050cac703d8d00913c042176e3cc3f1123ffe1f5df1a0f4770fe071"
   },
   "settingsPolicyId": "18664f4faa15d2dfca9d0302dc8c3cb769c1100f866173f0e3199456",
   "settingsTokenName": "73657474696e6773",
@@ -47,5 +57,12 @@
   "marketHash": "ea1b2fa4aa76461a0e4a74d4699a83692530b23df07ca5572afbfad1",
   "marketAddress": "addr_test1wr4pktay4fmyvxswff6dg6v6sd5j2v9j8hc8ef2h9tal45gcja3xk",
   "offerHash": "11571dfd013630e2bb553397395f4f8227be5c65cccc3a617c8b3ed1",
-  "offerAddress": "addr_test1wqg4w80aqymrpc4m25eeww2lf7pz00juvhxvcwnp0j9na5gkpwulg"
+  "offerAddress": "addr_test1wqg4w80aqymrpc4m25eeww2lf7pz00juvhxvcwnp0j9na5gkpwulg",
+  "testStablecoin": {
+    "unit": "e73c41f6ad684746ddfb5a0094210a62fbc2a50f6aa03e6569c6fcbd74555344",
+    "ticker": "tUSD",
+    "name": "tUSD (test token)",
+    "decimals": 6,
+    "policyId": "e73c41f6ad684746ddfb5a0094210a62fbc2a50f6aa03e6569c6fcbd"
+  }
 }
