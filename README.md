@@ -56,6 +56,18 @@ counterparty.
 
 ## How Leftur works
 
+```mermaid
+flowchart TD
+    S(["Sponsor"]) -- "lock assets, pay 0.25 % fee" --> V["Vault holds the stream<br/>Position NFT minted"]
+    V -- "NFT sent to recipient" --> H["Holder owns the NFT<br/>claims what has vested, any time"]
+    H -- "list with an ask" --> M["NFT locked at leftur_market"]
+    M -- "cancel, seller signs" --> H
+    M -- "buy: 99.5 % of the ask to the seller,<br/>0.5 % to the treasury" --> B["Buyer owns the NFT<br/>claims what has vested, any time"]
+    H -- "accept a bid from leftur_offer" --> B
+    H -- "final claim after end time" --> E["Vault emptied<br/>NFT burned"]
+    B -- "final claim after end time" --> E
+```
+
 1. **Create.** A sponsor locks assets in a `leftur_vault` with a start time,
    an end time and a recovery time, and mints a Position NFT. The NFT can go
    to any address, for example a grant recipient.
@@ -71,6 +83,45 @@ counterparty.
    return is the discount, earned as the stream vests: a fixed implied APY,
    shown in the app before buying.
 5. **Cancel.** The seller can take the NFT back at any time before it sells.
+
+### One purchase, end to end
+
+Paying the seller, paying the treasury and moving the NFT happen in one
+transaction. The `leftur_market` validator checks every payment, and if any
+check fails the ledger rejects the whole transaction, so nothing moves.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Buyer
+    participant W as Buyer's wallet + Leftur SDK
+    participant L as Cardano ledger
+    participant M as leftur_market
+    participant S as Settings UTxO
+    actor Seller
+    participant T as Treasury
+
+    Buyer->>W: Buy this listing
+    W->>L: Read the listing UTxO and the Settings UTxO
+    Note over W: fee = ask x trade_fee_bps / 10000<br/>(an ADA fee output is at least 1.5 ADA)
+    W->>L: Submit the transaction the buyer signed,<br/>with Settings as a reference input
+    L->>M: Run the Buy redeemer
+    M->>S: Find it by its Settings NFT,<br/>read paused, trade_fee_bps and treasury
+    alt every check passes
+        Note over M: not paused, ask > 0, before expiry<br/>seller paid at least ask minus fee<br/>treasury paid at least fee<br/>both outputs tagged with this listing's output reference
+        L-->>Buyer: Position NFT
+        L-->>Seller: ask minus fee, plus the listing's ADA deposit
+        L-->>T: fee
+    else any check fails
+        L-->>Buyer: Transaction rejected, nothing moves
+    end
+```
+
+The tag on each payment is what stops one payment from settling two listings
+in the same transaction (threat 1 in [`SECURITY.md`](SECURITY.md)). Claims work
+the same way: `leftur_vault` checks that the claimer holds the Position NFT,
+then contracts-library's `vesting/linear` checks that no more than the vested
+amount leaves and that the rest stays in the vault under the same datum.
 
 Beyond the basic lifecycle:
 
@@ -422,6 +473,49 @@ The off-chain CLI also drives each step by hand. See
 `DJED`, `iUSD`, `USDA` on Mainnet, `tUSD` on Preprod) or a full unit, with
 amounts in display units. `mint-test-usd` mints Preprod's tUSD and
 `token-smoke` runs the whole lifecycle in a token.
+
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph People
+        direction LR
+        U(["Sponsors, holders, buyers"])
+        A(["AI agents<br/>Claude, Codex, Cursor"])
+    end
+    subgraph App["leftur.vercel.app"]
+        direction LR
+        FE["React app<br/>CIP-30 or burner wallet"]
+        MCP["/api/mcp<br/>MCP server, holds no keys"]
+    end
+    SDK["Leftur SDK<br/>off-chain/, MeshJS"]
+    PX["Provider proxy<br/>adds the Blockfrost key server-side"]
+    subgraph Chain["Cardano Preprod and Mainnet"]
+        direction LR
+        V["leftur_vault<br/>Position NFT policy + vault"]
+        MK["leftur_market"]
+        OF["leftur_offer"]
+        ST[("Settings UTxO<br/>contracts-library settings")]
+        LIN["contracts-library<br/>vesting/linear"]
+    end
+
+    U --> FE
+    A --> MCP
+    MCP -- "unsigned tx + approve link" --> FE
+    FE --> SDK
+    MCP --> SDK
+    SDK -- "reads chain, submits signed tx" --> PX
+    PX --> Chain
+    V -- "claim math" --> LIN
+    V -. "reference input" .-> ST
+    MK -. "reference input" .-> ST
+    OF -. "reference input" .-> ST
+```
+
+The person signs every transaction in their own wallet. The app, the SDK and
+the MCP server only build transactions. The validators read the pause flag,
+the fee rates and the treasury address from the Settings UTxO, authenticated
+by its NFT, so a transaction cannot point them at a counterfeit one.
 
 ## Repository layout
 
