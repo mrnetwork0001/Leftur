@@ -5,7 +5,7 @@ import { config, explorer } from "../lib/config";
 // Leftur UI kit. Tokens live in index.css (@theme); these components are the
 // only place the glass, pill and label styles are spelled out.
 
-const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
+export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
 /**
  * The mark: three strokes turning one corner, each shorter than the last.
@@ -39,17 +39,20 @@ export function Glass({
   as: Tag = "div",
   rv,
   from,
+  tour,
 }: {
   children: ReactNode;
   className?: string;
   lit?: boolean;
+  /** Marks the panel as a stop on the guided tour (components/Tour.tsx). */
+  tour?: string;
   as?: "div" | "section" | "article" | "aside";
   /** Scroll reveal (landing page): see lib/motion.tsx. */
   rv?: "rise" | "stagger" | "head";
   from?: "left" | "right";
 }) {
   return (
-    <Tag className={cx("glass", lit && "lit", className)} data-rv={rv} data-from={from}>
+    <Tag className={cx("glass", lit && "lit", className)} data-rv={rv} data-from={from} data-tour={tour}>
       {children}
     </Tag>
   );
@@ -247,15 +250,17 @@ export function PageHeader({
   accent,
   children,
   right,
+  tour,
 }: {
   label: string;
   title: ReactNode;
   accent?: ReactNode;
   children?: ReactNode;
   right?: ReactNode;
+  tour?: string;
 }) {
   return (
-    <header className="flex animate-rise flex-wrap items-end justify-between gap-6">
+    <header data-tour={tour} className="flex animate-rise flex-wrap items-end justify-between gap-6">
       <div className="max-w-2xl">
         <Eyebrow>{label}</Eyebrow>
         <Display as="h1" className="mt-4 text-[clamp(32px,4vw,52px)] leading-[1.02]" accent={accent}>
@@ -278,8 +283,8 @@ export function Stat({ label, value, hint, accent }: { label: string; value: Rea
   );
 }
 
-export function StatGrid({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <Glass className={cx("grid grid-cols-2 gap-6 p-5 sm:p-6 md:grid-cols-4", className)}>{children}</Glass>;
+export function StatGrid({ children, className = "", tour }: { children: ReactNode; className?: string; tour?: string }) {
+  return <Glass tour={tour} className={cx("grid grid-cols-2 gap-6 p-5 sm:p-6 md:grid-cols-4", className)}>{children}</Glass>;
 }
 
 export type KV = { label: string; value: ReactNode; mono?: boolean };

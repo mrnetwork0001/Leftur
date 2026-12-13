@@ -652,3 +652,19 @@ input[type="date"] {
     animation: none;
   }
 }
+
+/* Guided tour card (components/Tour.tsx). */
+.tour-card {
+  animation: tour-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes tour-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-card {
+    animation: none;
+  }
+}
