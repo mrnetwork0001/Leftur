@@ -61,8 +61,9 @@ import { chainTime, launchSettings, ProtocolSettings } from "./settings.js";
 //                                  test token worth nothing, under a policy
 //                                  only your key signs (default recipient: you)
 //   token-smoke [token] [amount] [minutes]
-//                                  on a test network: the stream lifecycle in a
-//                                  token (default 1000 tUSD over 12 minutes):
+//                                  the stream lifecycle in a token (default
+//                                  1000 tUSD over 12 minutes; on mainnet name a
+//                                  real token, e.g. USDM, and confirm):
 //                                  create, partial claim, list for the token,
 //                                  buy, final claim; tx hashes recorded
 //
@@ -784,7 +785,6 @@ async function until<T>(what: string, read: () => Promise<T>, ok: (v: T) => bool
  */
 async function tokenSmoke(tokenSpec = "tUSD", amount = "1000", minutes = "12") {
   const env = requireEnv();
-  if (env.network === "mainnet") throw new Error("token-smoke is for test networks only");
   const { leftur, provider, wallet, deployment, network } = await connect();
   const token = await resolveToken(tokenSpec, env.network, deployment, provider);
   if (token.unit === "lovelace") throw new Error("token-smoke runs a native token; for ADA use smoke");
@@ -836,12 +836,17 @@ async function tokenSmoke(tokenSpec = "tUSD", amount = "1000", minutes = "12") {
   };
 
   // 1. Fund the helpers: a collateral-sized UTxO and a balance each, and the token for the buyer.
+  // On mainnet the ADA is real, so each helper gets only what its steps need; return-smoke sends
+  // the rest back.
+  const main = env.network === "mainnet";
+  const collateral = main ? 2_000_000n : 5_000_000n;
+  const balance = main ? 4_000_000n : 15_000_000n;
   const fund = await new TxBuilder({ network, provider }).build(
     [
-      output({ address: seller, value: { lovelace: 5_000_000n } }),
-      output({ address: seller, value: { lovelace: 15_000_000n } }),
-      output({ address: buyer, value: { lovelace: 5_000_000n } }),
-      output({ address: buyer, value: { lovelace: 15_000_000n } }),
+      output({ address: seller, value: { lovelace: collateral } }),
+      output({ address: seller, value: { lovelace: balance } }),
+      output({ address: buyer, value: { lovelace: collateral } }),
+      output({ address: buyer, value: { lovelace: balance } }),
       output({ address: buyer, value: { [token.unit]: buyerFunds } }),
     ],
     { payer: wallet },
@@ -916,7 +921,7 @@ const WRITES = new Set([
   "batch", "split", "offer", "accept", "withdraw", "seed", "create-token", "list-token", "mint-test-usd", "token-smoke",
 ]);
 // Commands that only make sense on a test network: refused on mainnet before anything else.
-const TEST_ONLY = new Set(["seed", "mint-test-usd", "token-smoke"]);
+const TEST_ONLY = new Set(["seed", "mint-test-usd"]);
 
 /** On mainnet, ask before anything that spends real ADA. */
 async function confirmMainnet(cmd: string | undefined) {
