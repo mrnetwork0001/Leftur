@@ -48,8 +48,10 @@ export function useTx() {
         seen()
           .then(() => {
             setState((s) => (s.kind === "done" && s.hash === hash ? { ...s, confirmed: true } : s));
+            // The indexer can serve the spent vault or listing for a few more seconds after the
+            // wallet sees its change, so read again a few times over the next half minute.
             bump();
-            setTimeout(bump, 10_000);
+            for (const ms of [4_000, 10_000, 20_000, 35_000]) setTimeout(bump, ms);
           })
           .catch(() => {
             if (tries < 60) setTimeout(poll, 5_000);

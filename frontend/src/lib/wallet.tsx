@@ -212,10 +212,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, [provider]);
 
   // The chain moves without this page: a wallet can spend elsewhere, someone else can buy a
-  // listing. Read again when the tab is looked at, and every 45 seconds while it is in view.
+  // listing. Read again when the tab is looked at, and every 20 seconds while it is in view.
   useEffect(() => {
     const refresh = () => document.visibilityState === "visible" && setVersion((v) => v + 1);
-    const t = setInterval(refresh, 45_000);
+    const t = setInterval(refresh, 20_000);
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
