@@ -22,12 +22,26 @@ export type WalletAssets = {
   loading: boolean;
 };
 
-/** ADA and token balances of the connected wallet, re-read after every transaction. */
+/** A counter that advances every `ms` while the tab is in view: a dependency for cheap polling. */
+export function useTick(ms: number) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => document.visibilityState === "visible" && setN((v) => v + 1), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return n;
+}
+
+/** How often the connected wallet's own UTxOs are read again, so a balance follows the chain within seconds. */
+export const WALLET_POLL_MS = 6_000;
+
+/** ADA and token balances of the connected wallet, re-read every few seconds and after every transaction. */
 export function useWalletAssets(): WalletAssets {
   const { provider, connection, version, deployment } = useWallet();
   const address = connection.kind === "none" ? null : connection.address;
   const positionPolicy = deployment?.vaultHash;
   const [state, setState] = useState<WalletAssets>({ lovelace: null, tokens: [], loading: false });
+  const tick = useTick(WALLET_POLL_MS);
 
   useEffect(() => {
     if (!provider || !address) {
@@ -51,11 +65,12 @@ export function useWalletAssets(): WalletAssets {
           .sort((a, b) => tickerOf(a.unit).localeCompare(tickerOf(b.unit)) || a.unit.localeCompare(b.unit));
         setState({ lovelace: sums.get(ADA) ?? 0n, tokens, loading: false });
       })
-      .catch(() => !cancelled && setState({ lovelace: null, tokens: [], loading: false }));
+      // A failed background read keeps the last figures; only a failed first read shows nothing.
+      .catch(() => !cancelled && setState((s) => (s.lovelace === null ? { lovelace: null, tokens: [], loading: false } : s)));
     return () => {
       cancelled = true;
     };
-  }, [provider, address, version, positionPolicy]);
+  }, [provider, address, version, positionPolicy, tick]);
 
   return state;
 }
