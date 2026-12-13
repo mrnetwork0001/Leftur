@@ -2,7 +2,6 @@ import { StreamField } from "./StreamField";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Button, Logo, NetworkBadge } from "./ui";
-import { StackLogos } from "./StackLogos";
 import { WalletButton } from "./WalletButton";
 import { config, FAUCET_URL } from "../lib/config";
 import { NetworkSwitch } from "./NetworkSwitch";
@@ -226,11 +225,7 @@ export function Layout() {
           />
         </div>
         <div className="border-t border-white/[0.06]">
-          <div className="mx-auto flex max-w-page flex-wrap items-center justify-between gap-5 px-5 py-6">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-              <span className="label">Built with</span>
-              <StackLogos size={18} muted />
-            </div>
+          <div className="mx-auto flex max-w-page flex-wrap items-center gap-5 px-5 py-6">
             <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-faint">
               {config.testnet
                 ? `Live on Preprod and Mainnet · viewing ${config.label}, test ADA`
