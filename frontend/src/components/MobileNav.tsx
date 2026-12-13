@@ -40,6 +40,7 @@ const I = ({ d }: { d: ReactNode }) => (
 );
 const ICONS = {
   exchange: <I d={<path d="M4 8h13l-3-3M20 16H7l3 3" />} />,
+  swap: <I d={<path d="M8 20V5M8 5L4.5 8.5M8 5l3.5 3.5M16 4v15M16 19l-3.5-3.5M16 19l3.5-3.5" />} />,
   create: <I d={<><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M12 8.5v7M8.5 12h7" /></>} />,
   streams: <I d={<path d="M6 4v9a7 7 0 0 0 7 7h5M10 4v8a4 4 0 0 0 4 4h4M14 4v6a2 2 0 0 0 2 2h2" />} />,
   proof: <I d={<><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /><path d="M9 12l2 2 4-4" /></>} />,
@@ -48,6 +49,7 @@ const ICONS = {
 
 export const APP_TABS = [
   { to: "/exchange", label: "Exchange", icon: ICONS.exchange },
+  { to: "/swap", label: "Swap", icon: ICONS.swap },
   { to: "/create", label: "Create", icon: ICONS.create },
   { to: "/portfolio", label: "My streams", icon: ICONS.streams },
   { to: "/verify", label: "Proof", icon: ICONS.proof },
@@ -60,6 +62,7 @@ const TITLES: [string, string][] = [
   ["/portfolio", "My streams"],
   ["/verify", "Proof"],
   ["/payroll", "Payroll"],
+  ["/swap", "Swap"],
   ["/revenue", "Revenue"],
   ["/attacks", "Attack lab"],
   ["/docs", "Docs"],
@@ -90,7 +93,7 @@ export function AppTabBar() {
         className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-ink/90 backdrop-blur-xl md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-6">
           {APP_TABS.map((t) => (
             <NavLink key={t.to} to={t.to} aria-label={t.label}>
               {({ isActive }) => <Tab active={isActive || (t.to === "/exchange" && pathname.startsWith("/stream/"))} label={t.label === "My streams" ? "Mine" : t.label} icon={t.icon} />}

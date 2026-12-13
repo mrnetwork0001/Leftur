@@ -10,8 +10,9 @@ import { AppTabBar, LandingDrawer, MobileMark, pageTitle } from "./MobileNav";
 
 const appLinks = [
   { to: "/exchange", label: "Exchange" },
-  { to: "/create", label: "Create" },
-  { to: "/payroll", label: "Payroll" },
+  { to: "/swap", label: "Swap" },
+  { to: "/create", label: "Create", wide: true },
+  { to: "/payroll", label: "Payroll", wide: true },
   { to: "/portfolio", label: "My streams" },
   { to: "/verify", label: "Proof", wide: true },
 ];
@@ -21,6 +22,8 @@ const moreLinks = [
   { to: "/revenue", label: "Revenue", hint: "Fees the treasury has earned, read from the chain" },
   { to: "/attacks", label: "Attack lab", hint: "Try to cheat the validators; watch them refuse" },
   { to: "/docs", label: "Docs", hint: "Guides, protocol, SDK" },
+  { to: "/create", label: "Create", hint: "Lock ADA or a token in a vesting stream", narrow: true },
+  { to: "/payroll", label: "Payroll", hint: "Pay a whole team in one transaction", narrow: true },
   { to: "/verify", label: "Proof", hint: "Script addresses and every lifecycle transaction", narrow: true },
 ];
 
