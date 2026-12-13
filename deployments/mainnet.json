@@ -28,7 +28,13 @@
     "offer-withdraw": "7d5b4bbcb3b77d14b2911b4dd62d61d23f78890064ad53091854699e8cffbf5d",
     "claim-batch": "9cdf38beb73fbe7fe390b0294dd9e0f5d9f59a7a4865f66a4756741e98d1ede6",
     "claim-part-1": "6f11b4ee3b8d07a320722bfcff734474bec1eb53bfb772ac7825ecabea3b27f6",
-    "claim-part-2": "10517abf0dd43bc8e3f2670325842cfe035db38a5897eb6f6d88aec8521f5595"
+    "claim-part-2": "10517abf0dd43bc8e3f2670325842cfe035db38a5897eb6f6d88aec8521f5595",
+    "usdm-fund": "219deac12decf07e8b97b794c2a6139e9f7a9303136604fa5a0054000c57476f",
+    "usdm-create": "16b22eeec52d3c9f808bc252f3d2051f70f929625a6d8d917bffc1fe6f507c1a",
+    "usdm-claim": "4ac54559fb1ea33b5e60ebab0645ee9f69ca267ba8232e2368f5f5f070344a68",
+    "usdm-list": "239b68bed6d68f943d9039c322413941e929a48e9c77e009c8514590759b6a05",
+    "usdm-buy": "09b3f0bb0cbb1e3caa6b2a7f4b1f76f35c8ae973153c7c024e1e3cb1848bd645",
+    "usdm-final-claim": "951e9953b85fd0e2f1724c900e92ee335dec4c7d7f7a37b9e746f10c718fd12e"
   },
   "settingsPolicyId": "c3eb4f8ec8834f692caa6f8aeab7f87862b97eda67610ab4a3414db0",
   "settingsTokenName": "73657474696e6773",
