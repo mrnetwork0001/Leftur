@@ -3,6 +3,7 @@ import {
   type IFetcher,
   SLOT_CONFIG_NETWORK,
   slotToBeginUnixTime,
+  unixTimeToEnclosingSlot,
   type UTxO,
 } from "@meshsdk/core";
 
@@ -148,9 +149,17 @@ export type ActivityOptions = {
   network?: "mainnet" | "preprod" | "preview";
   /** Pages of address history to read per script address (provider page size applies). */
   maxPage?: number;
-  /** Pause between per-transaction requests, in ms. Default 0. */
+  /** Pause between per-transaction requests, in ms. Default 0 (and then up to 6 run at once). */
   delayMs?: number;
+  /**
+   * Lists an address's transactions without their bodies. Without it, the fetcher's
+   * `fetchAddressTxs` is used, which on some providers fetches every transaction in full first.
+   */
+  listTxs?: (address: string) => Promise<TxRef[]>;
 };
+
+/** A transaction in an address's history, as a listing gives it. */
+export type TxRef = { hash: string; slot?: number | null; blockTime?: number | null };
 
 type PJ = { constructor?: number | bigint; fields?: PJ[]; int?: number | bigint; bytes?: string };
 type Ref = { txHash: string; outputIndex: number };
@@ -569,32 +578,55 @@ export async function readActivity(
     return outputs;
   };
 
-  const scanned = new Map<string, ScannedTx>();
+  const scanned = new Map<string, Promise<ScannedTx>>();
+  const list = async (address: string): Promise<TxRef[]> => {
+    if (options.listTxs) return options.listTxs(address);
+    const history = await fetcher.fetchAddressTxs(
+      address,
+      options.maxPage !== undefined ? { maxPage: options.maxPage } : undefined,
+    );
+    return history.map((info) => ({
+      hash: info.hash,
+      slot: info.slot !== undefined && info.slot !== "" && Number.isFinite(Number(info.slot)) ? Number(info.slot) : null,
+      blockTime: typeof info.blockTime === "number" ? info.blockTime : null,
+    }));
+  };
   const scan = async (address: string): Promise<ScannedTx[]> => {
-    const history = await fetcher
-      .fetchAddressTxs(address, options.maxPage !== undefined ? { maxPage: options.maxPage } : undefined)
-      .catch((e: unknown) => {
-        // Blockfrost answers 404 for an address the chain has never seen: a
-        // script nobody has used yet (the offer script before the first offer).
-        if (isNotFound(e)) return [];
-        throw e;
-      });
-    const txs: ScannedTx[] = [];
-    for (const info of history) {
+    const history = await list(address).catch((e: unknown) => {
+      // Blockfrost answers 404 for an address the chain has never seen: a
+      // script nobody has used yet (the offer script before the first offer).
+      if (isNotFound(e)) return [];
+      throw e;
+    });
+    const read = (info: TxRef): Promise<ScannedTx> => {
       let tx = scanned.get(info.hash);
       if (!tx) {
-        const slot = info.slot !== undefined && info.slot !== "" && Number.isFinite(Number(info.slot)) ? Number(info.slot) : null;
+        // A listing may give only the block time; the slot follows from it exactly.
+        const slot =
+          info.slot ?? (typeof info.blockTime === "number" && clock ? unixTimeToEnclosingSlot(info.blockTime * 1000, clock) : null);
         const time =
           typeof info.blockTime === "number"
             ? info.blockTime * 1000
             : slot !== null && clock
               ? slotToBeginUnixTime(slot, clock)
               : null;
-        tx = { hash: info.hash, slot, time, outputs: await outputsOf(info.hash) };
+        tx = outputsOf(info.hash).then((outputs) => ({ hash: info.hash, slot, time, outputs }));
         scanned.set(info.hash, tx);
       }
-      txs.push(tx);
-    }
+      return tx;
+    };
+    // A few at a time: fast, without the burst a provider would rate-limit.
+    const width = delayMs > 0 ? 1 : 6;
+    const txs: ScannedTx[] = new Array(history.length);
+    let next = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(width, history.length) }, async () => {
+        while (next < history.length) {
+          const i = next++;
+          txs[i] = await read(history[i]!);
+        }
+      }),
+    );
     return txs;
   };
 
