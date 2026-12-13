@@ -236,7 +236,7 @@ Source: [`deployments/mainnet.json`](deployments/mainnet.json).
 | Helper funds returned (contributor) | [`5e8c88b69e…36d250`](https://cardanoscan.io/transaction/5e8c88b69e1f0369d44714843421e0d1cbd31c5148cd7297c030cdfb5536d250) |
 | Helper funds returned (buyer) | [`34bb9fff1c…1aa0ef`](https://cardanoscan.io/transaction/34bb9fff1c56da2334339b18ebf292efa9d1cf88b906efb2424cbf76d61aa0ef) |
 
-The Mainnet run used 5 ADA. On Mainnet, use amounts you can afford to lose.
+The Mainnet run used 5 ADA.
 
 ## Run the app (Preprod), one command
 

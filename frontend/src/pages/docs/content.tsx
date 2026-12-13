@@ -119,10 +119,10 @@ export const DOCS: DocGroup[] = [
               <li>Catalyst-funded proposers, DAO contributors and teams with tokens on a vesting schedule.</li>
               <li>Buyers who want a fixed, predictable yield with no liquidation risk.</li>
             </ul>
-            <div className="callout warn">
+            <div className="callout">
               <p>
-                Leftur is hackathon software built on the contracts-library beta. On Mainnet, only use
-                amounts you can afford to lose.
+                Leftur is built on the IOG contracts-library, pinned to a tested version, and runs on
+                Preprod and Mainnet.
               </p>
             </div>
           </>
