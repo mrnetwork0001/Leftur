@@ -49,6 +49,8 @@ export function ConnectModal({ onClose }: { onClose: () => void }) {
       .filter((w) => !KNOWN.some((k) => k.id === w.id))
       .map((w) => ({ id: w.id, name: w.name, icon: w.icon, site: "", blurb: "detected", ok: true })),
   ];
+  const found = rows.filter((w) => w.ok);
+  const missing = rows.filter((w) => !w.ok);
 
   const pick = (id: string) => {
     setPending(id);
@@ -63,7 +65,7 @@ export function ConnectModal({ onClose }: { onClose: () => void }) {
       aria-modal="true"
       aria-labelledby="connect-title"
     >
-      <div className="w-full max-w-[460px] animate-rise" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-full w-full max-w-[460px] animate-rise overflow-y-auto rounded-[18px]" onClick={(e) => e.stopPropagation()}>
         <Glass lit className="overflow-hidden">
           <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-6">
             <div>
@@ -77,8 +79,8 @@ export function ConnectModal({ onClose }: { onClose: () => void }) {
                 <span id="connect-title">Connect a</span>
               </Display>
               <p className="mt-2 text-sm leading-relaxed text-dim">
-                Any CIP-30 wallet set to {config.label}. It signs create, claim, list, buy and cancel; nothing is sent
-                until you approve it.
+                Any CIP-30 wallet set to {config.label}. You approve every transaction in the wallet; nothing is sent
+                without it.
               </p>
             </div>
             <button
@@ -95,7 +97,12 @@ export function ConnectModal({ onClose }: { onClose: () => void }) {
           <div className="px-4 pb-2 pt-4">
             <div className="label px-2 pb-2">Browser wallets · CIP-30</div>
             <ul className="space-y-1.5">
-              {rows.map((w) => {
+              {found.length === 0 && (
+                <li className="rounded-2xl border border-dashed border-white/10 px-4 py-3 text-sm text-mute">
+                  No wallet extension found in this browser.
+                </li>
+              )}
+              {found.map((w) => {
                 const busy = pending === w.id && connecting;
                 const body = (
                   <>
@@ -146,6 +153,30 @@ export function ConnectModal({ onClose }: { onClose: () => void }) {
                 );
               })}
             </ul>
+            {/* Wallets that are not installed: one compact row of links, not a list of dead ends. */}
+            {missing.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 px-2">
+                <span className="label !text-[10px]">Get one</span>
+                {missing.map((w) => (
+                  <a
+                    key={w.id}
+                    href={w.site}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.02] py-1 pl-1 pr-2.5 text-xs capitalize text-dim transition hover:border-cobalt/50 hover:text-paper"
+                  >
+                    <span className="grid h-5 w-5 place-items-center overflow-hidden rounded-md bg-white/[0.05]">
+                      {w.icon ? (
+                        <img src={w.icon} alt="" className="h-4 w-4 object-contain" />
+                      ) : (
+                        <span className="font-mono text-[9px] uppercase text-mute">{w.name.slice(0, 1)}</span>
+                      )}
+                    </span>
+                    {w.name}
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* The burner keeps its seed phrase in localStorage: test networks only. */}
