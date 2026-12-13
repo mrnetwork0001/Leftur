@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { readActivity, type Activity, type ActivityCache, type ProtocolEvent } from "leftur-off-chain";
 import { Address, Button, Glass, GlassHead, Notice, PageHeader, Pill, Spinner, Stat, StatGrid } from "../components/ui";
 import { config } from "../lib/config";
+import { txLister } from "../lib/history";
 import { decimalsOf, tickerOf } from "../lib/streams";
 import { useWallet } from "../lib/wallet";
 import { fmtAmount } from "../lib/yield";
@@ -62,7 +63,7 @@ function useActivity() {
     }
     let cancelled = false;
     setState((s) => ({ ...s, error: null, loading: true }));
-    readActivity(leftur, provider, { cache: sessionCache, network: config.network })
+    readActivity(leftur, provider, { cache: sessionCache, network: config.network, listTxs: txLister(provider) })
       .then((activity) => {
         if (!cancelled) setState({ activity, error: null, loading: false });
       })
