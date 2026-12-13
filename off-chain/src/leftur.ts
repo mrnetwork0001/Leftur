@@ -1119,6 +1119,10 @@ export class LefturContract {
     const sameParty = d.seller === params.treasury;
     const fee = sameParty ? 0n : feeOf(d.askAmount, params.tradeFeeBps);
     const tag = mOutputReference(listing.utxo.input.txHash, listing.utxo.input.outputIndex);
+    // The ADA the seller locked beside the NFT when listing goes back to the seller, on top of
+    // the ask. The validator asks for at least the ask less the fee, so this is allowed; without
+    // it the deposit would fall into the buyer's change.
+    const deposit = BigInt(listing.utxo.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0");
 
     // An expiring listing needs a finite upper bound before the deadline.
     const until = d.expiry !== null ? Math.min(d.expiry - 1_000, now + 10 * 60_000) : null;
@@ -1134,7 +1138,7 @@ export class LefturContract {
       referenceInput({ utxo: settingsUtxo, label: "settings" }),
       output({
         address: d.seller,
-        value: this.payment(d.askUnit, d.askAmount - fee),
+        value: this.sellerPayment(d.askUnit, d.askAmount - fee, deposit),
         datum: { type: "inline", data: tag },
         label: "seller",
       }),
@@ -1193,6 +1197,12 @@ export class LefturContract {
   }
 
   /** A payment of `amount` of `unit`, with enough ada to be a valid output. */
+  /** The seller's output on a sale: their share of the ask plus the listing deposit returned. */
+  private sellerPayment(unit: string, amount: bigint, deposit: bigint): Record<string, bigint> {
+    if (unit === "lovelace") return { lovelace: this.payment(unit, amount).lovelace + deposit };
+    return { [unit]: amount, ...(deposit > 0n && { lovelace: deposit }) };
+  }
+
   private payment(unit: string, amount: bigint): Record<string, bigint> {
     if (unit === "lovelace") return { lovelace: amount > MIN_OUTPUT_LOVELACE ? amount : MIN_OUTPUT_LOVELACE };
     return { [unit]: amount };

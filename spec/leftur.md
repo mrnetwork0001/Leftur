@@ -122,7 +122,7 @@ time; `expiry` bounds how long the bid stays open.
 | Claim | vault (`ClaimVested`); holder's NFT UTxO | — | continuation; vested → holder; NFT → holder | — |
 | Final claim | vault (`ClaimVested`); NFT UTxO | −1 NFT (`Burn`) | everything → holder | — |
 | List | holder wallet with NFT | — | listing (NFT + `ListingDatum`) at market | — |
-| Buy | listing (`Buy`); buyer wallet | — | NFT → buyer; `ask − fee` → seller and `fee` → treasury, both tagged with the listing's out ref | Settings |
+| Buy | listing (`Buy`); buyer wallet | — | NFT → buyer; `ask − fee` plus the listing's ADA deposit → seller and `fee` → treasury, both tagged with the listing's out ref | Settings |
 | Cancel | listing (`Cancel`), seller signs | — | NFT → seller | — |
 | Recover | vault (`RecoverRemainder`), locker signs, after `recovery_time` | — | remainder → locker | — |
 | Batch create | sponsor wallet (includes `seed`) | +1 NFT per stream (`CreateMany`) | one vault per stream; each NFT → its recipient; one fee output per asset → treasury tagged `seed` | Settings |
