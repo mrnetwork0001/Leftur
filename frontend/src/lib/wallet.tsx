@@ -82,6 +82,12 @@ type Ctx = {
   connect(id: string): Promise<void>;
   useBurner(): Promise<void>;
   disconnect(): void;
+  /**
+   * Sign a transaction someone else built (e.g. a DEX aggregator) with the linked wallet and
+   * return only this wallet's witness set (CBOR hex). The transaction itself is not changed or
+   * submitted. Throws a plain Error when the user declines.
+   */
+  signWitnessSet(cbor: string): Promise<string>;
 };
 
 const C = createContext<Ctx | null>(null);
@@ -291,6 +297,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     bump: () => setVersion((v) => v + 1),
     connect,
     useBurner,
+    signWitnessSet: (cbor) => signWitnessSet(connection, cbor),
     disconnect: () => {
       localStorage.removeItem(BURNER_LINKED_KEY);
       localStorage.removeItem(CIP30_LINKED_KEY);
@@ -357,4 +364,24 @@ export async function signAndSubmit(built: { sign(): Promise<unknown>; submit():
   await built.sign();
   await built.submit();
   return built.txHash;
+}
+
+/**
+ * The linked wallet's witness set for a transaction built elsewhere (CBOR hex). A CIP-30 wallet is
+ * asked with partial signing on, since the builder may have added witnesses of its own; the burner
+ * signs in the page. A refusal in the wallet becomes a plain Error saying nothing was signed.
+ */
+export async function signWitnessSet(connection: Connection, cbor: string): Promise<string> {
+  try {
+    if (connection.kind === "cip30") return await connection.api.signTx(cbor, true);
+    if (connection.kind === "burner") return await connection.wallet.signTx(cbor, true, false);
+  } catch (e) {
+    const info = typeof e === "object" && e !== null ? (e as { info?: unknown; message?: unknown }) : {};
+    const text = String(info.info ?? info.message ?? e);
+    if (/declin|reject|cancel|denied|refus/i.test(text) || (e as { code?: number })?.code === 2) {
+      throw new Error("You declined in your wallet. Nothing was signed and nothing moved.");
+    }
+    throw new Error(`Your wallet could not sign: ${text}. Nothing was signed and nothing moved.`);
+  }
+  throw new Error("Connect a wallet first.");
 }
