@@ -202,7 +202,7 @@ export function Landing() {
               <AgentsPill />
             </div>
             <div className="mt-12 border-t border-white/[0.06] pt-5">
-              <div className="label">Runs on</div>
+              <div className="label">Built with</div>
               <StackLogos className="mt-4" />
             </div>
           </div>
