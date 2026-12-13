@@ -346,6 +346,13 @@ whole lifecycle ran in it, with the trade fee paid to the treasury in USDM
 | Partial claim: 0.418333 USDM | [`4ac54559fb…344a68`](https://cardanoscan.io/transaction/4ac54559fb1ea33b5e60ebab0645ee9f69ca267ba8232e2368f5f5f070344a68) |
 | Listed: 0.781667 USDM still locked, for 0.7035 USDM | [`239b68bed6…9b6a05`](https://cardanoscan.io/transaction/239b68bed6d68f943d9039c322413941e929a48e9c77e009c8514590759b6a05) |
 | Bought in USDM (fee to treasury in USDM) | [`09b3f0bb0c…8bd645`](https://cardanoscan.io/transaction/09b3f0bb0cbb1e3caa6b2a7f4b1f76f35c8ae973153c7c024e1e3cb1848bd645) |
+
+Two Mainnet streams are listed for sale now, so the market can be tried with real ADA. Open the app's Exchange page with the header switch on Mainnet.
+
+| Listed now, on Mainnet | Transaction |
+|------------------------|-------------|
+| 8 ADA stream, ask 7.8 ADA | [`e5169ff99b…84c229`](https://cardanoscan.io/transaction/e5169ff99bf804938060396b6975622b7e5d27df3d0d841365438793b284c229) |
+| 2 USDM stream, ask 1.95 USDM | [`60400904ad…21aead`](https://cardanoscan.io/transaction/60400904adb6ec5579df5496302cc0aec0cd68d63009de34b4ae1a616f21aead) |
 | Final claim, NFT burned | [`951e9953b8…8fd12e`](https://cardanoscan.io/transaction/951e9953b85fd0e2f1724c900e92ee335dec4c7d7f7a37b9e746f10c718fd12e) |
 | Helper funds returned (contributor) | [`a6c242d195…1491b2`](https://cardanoscan.io/transaction/a6c242d195c88243d8fac47e3377da740d27c11f7b3057a4e88255fc6c1491b2) |
 | Helper funds returned (buyer) | [`8a5b8f743e…f67b8c`](https://cardanoscan.io/transaction/8a5b8f743ee213141fde3888f9221dfd28c5d0974f118d2d1301457084f67b8c) |
