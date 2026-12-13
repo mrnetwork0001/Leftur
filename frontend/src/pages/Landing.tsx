@@ -154,8 +154,9 @@ export function Landing() {
               Sell what's
             </Display>
             <p className="mt-8 max-w-xl text-[17px] leading-relaxed text-dim">
-              Leftur turns a locked vesting stream into a Position NFT. The holder claims as it unlocks, or sells it today
-              at a discount. The buyer locks in a fixed yield. One transaction, enforced by the validators.
+              Leftur turns a locked vesting stream into a Position NFT. The holder claims as it unlocks, sells all or
+              part of it today at a discount, or accepts a bid. The buyer locks in a fixed yield. Sponsors pay a whole
+              team in one transaction. Every trade is atomic and enforced by the validators.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <Button to="/exchange" size="lg">

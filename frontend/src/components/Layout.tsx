@@ -186,7 +186,8 @@ export function Layout() {
           <div>
             <Logo />
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-mute">
-              A liquid secondary market for locked vesting streams on Cardano. Built on the IOG contracts-library.
+              A liquid secondary market for locked vesting streams on Cardano: listings, offers, partial sales and
+              one-transaction payroll. Built on the IOG contracts-library.
               On Mainnet, use amounts you can afford to lose.
             </p>
             <div className="mt-5">
@@ -198,7 +199,10 @@ export function Layout() {
             links={[
               ["Exchange", "/exchange"],
               ["Create a stream", "/create"],
+              ["Payroll", "/payroll"],
               ["My streams", "/portfolio"],
+              ["Revenue", "/revenue"],
+              ["Attack lab", "/attacks"],
               ["Proof", "/verify"],
               ["Docs", "/docs"],
             ]}
