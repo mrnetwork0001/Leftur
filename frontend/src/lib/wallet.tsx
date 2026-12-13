@@ -166,6 +166,20 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     // Only on load and when the provider changes: a manual disconnect must stay disconnected.
   }, [provider]);
 
+  // The chain moves without this page: a wallet can spend elsewhere, someone else can buy a
+  // listing. Read again when the tab is looked at, and every 45 seconds while it is in view.
+  useEffect(() => {
+    const refresh = () => document.visibilityState === "visible" && setVersion((v) => v + 1);
+    const t = setInterval(refresh, 45_000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+
   const value: Ctx = {
     installed,
     connection,

@@ -35,7 +35,8 @@ export function useWalletAssets(): WalletAssets {
       return;
     }
     let cancelled = false;
-    setState((s) => ({ ...s, loading: true }));
+    // Only the first read shows as loading; background refreshes keep the last figures on screen.
+    setState((s) => (s.lovelace === null ? { ...s, loading: true } : s));
     provider
       .fetchAddressUTxOs(address)
       .then((utxos) => {
