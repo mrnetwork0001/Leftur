@@ -127,7 +127,7 @@ h1 em { font-style: italic; color: var(--azure); }
 .model .s { color: rgba(236,234,228,0.35); }
 
 .chips { display: flex; gap: 18px; flex-wrap: wrap; }
-.chip { font-family: var(--mono); font-size: 22px; padding: 14px 22px; border-radius: 14px; border: 1.5px solid rgba(236,234,228,0.35); color: var(--paper); }
+.chip { text-decoration: none; font-family: var(--mono); font-size: 22px; padding: 14px 22px; border-radius: 14px; border: 1.5px solid rgba(236,234,228,0.35); color: var(--paper); }
 .qr { background: var(--paper); border-radius: 30px; padding: 46px 46px 34px; text-align: center; color: var(--ink); }
 .qr img { width: 360px; height: 360px; display: block; }
 .qr div { font-family: var(--mono); font-size: 22px; letter-spacing: 0.22em; margin-top: 26px; }
@@ -371,13 +371,13 @@ h1 em { font-style: italic; color: var(--azure); }
       <h1 style="font-size:104px;margin-top:56px">Sell what's left <em>to vest.</em></h1>
       <p class="lead" style="margin-top:26px">Open the app, pick a stream, press Buy.</p>
       <div class="chips" style="margin-top:44px">
-        <span class="chip">leftur.vercel.app</span>
-        <span class="chip">github.com/mrnetwork0001/Leftur</span>
-        <span class="chip">Demo: youtu.be/C4KSIkgbD08</span>
+        <a class="chip" href="https://leftur.vercel.app">leftur.vercel.app</a>
+        <a class="chip" href="https://github.com/mrnetwork0001/Leftur">github.com/mrnetwork0001/Leftur</a>
+        <a class="chip" href="https://www.youtube.com/watch?v=C4KSIkgbD08">Demo: youtu.be/C4KSIkgbD08</a>
       </div>
       <div style="display:flex;align-items:center;gap:16px;margin-top:44px;font-family:var(--mono);font-size:20px;letter-spacing:0.2em;color:var(--dim)">BUILT ON <img src="{{ASSET:cardano.svg}}" alt="" style="width:34px;height:34px" /><span style="font-family:var(--sans);letter-spacing:0;font-size:28px;color:var(--paper)">Cardano</span></div>
     </div>
-    <div class="qr"><img src="{{IMG:qr-leftur.svg}}" alt="" /><div>SCAN TO TRY IT</div></div>
+    <a class="qr" href="https://leftur.vercel.app" style="display:block;text-decoration:none"><img src="{{IMG:qr-leftur.svg}}" alt="" /><div>SCAN TO TRY IT</div></a>
   </div>
   <div class="foot"></div>
 </section>
