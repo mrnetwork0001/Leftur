@@ -236,7 +236,8 @@ export function Payroll() {
                   />
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                     <span className="text-xs text-mute">
-                      One line per person: address,amount in {asset.ticker}. Filling replaces the rows below.
+                      One line per person: address,amount. Amounts are in the asset picked above ({asset.ticker}).
+                      Filling replaces the rows below.
                     </span>
                     <Button size="sm" variant="secondary" onClick={fillFromCsv} disabled={csv.trim() === ""}>
                       Fill rows
