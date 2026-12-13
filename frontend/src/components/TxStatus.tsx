@@ -224,13 +224,22 @@ function TxModal({ state, onClose }: { state: Exclude<TxState, { kind: "idle" }>
 /** The inline record under a button, plus the dialog that opens whenever a transaction starts. */
 export function TxStatus({ state }: { state: TxState }) {
   const [open, setOpen] = useState(false);
+  // The record the visitor closed. A new run is a new state object, so it shows again.
+  const [dismissed, setDismissed] = useState<TxState | null>(null);
   // A new run opens the dialog again, even if the last one was closed.
   useEffect(() => {
     if (state.kind === "busy") setOpen(true);
     if (state.kind === "idle") setOpen(false);
   }, [state.kind]);
+  // Declining in the wallet needs no follow-up, so that note clears itself once its dialog is closed.
+  const declined = state.kind === "error" && state.message.startsWith("You declined");
+  useEffect(() => {
+    if (!declined || open) return;
+    const t = window.setTimeout(() => setDismissed(state), 6_000);
+    return () => window.clearTimeout(t);
+  }, [declined, open, state]);
 
-  if (state.kind === "idle") return null;
+  if (state.kind === "idle" || dismissed === state) return null;
   const modal = open && <TxModal state={state} onClose={() => setOpen(false)} />;
   const details = (
     <button className="ml-2 font-mono text-[10.5px] uppercase tracking-[0.12em] underline-offset-2 hover:underline" onClick={() => setOpen(true)}>
@@ -265,8 +274,17 @@ export function TxStatus({ state }: { state: TxState }) {
       </div>
     );
   return (
-    <div className="mt-4 rounded-2xl border border-refused/30 bg-refused/[0.06] px-4 py-3 text-sm text-refused">
+    <div className="relative mt-4 rounded-2xl border border-refused/30 bg-refused/[0.06] py-3 pl-4 pr-10 text-sm text-refused">
       {modal}
+      <button
+        type="button"
+        aria-label="Close"
+        title="Close"
+        onClick={() => setDismissed(state)}
+        className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full text-refused/70 transition hover:bg-refused/10 hover:text-refused"
+      >
+        <IconCross className="h-3.5 w-3.5" />
+      </button>
       <div className="label !text-refused/80">{state.stage === "sign" ? "not signed" : "not built"}</div>
       <div className="mt-1 break-words">
         {state.message}
