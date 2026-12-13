@@ -10,7 +10,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fabianbormann/cardano-peer-connect": "1.2.21",
     "@meshsdk/core": "2.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "leftur-off-chain": "file:../off-chain",

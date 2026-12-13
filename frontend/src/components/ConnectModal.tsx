@@ -4,7 +4,6 @@ import { Link } from "react-router-dom";
 import { Display, Glass, Logo, Pill, Spinner } from "./ui";
 import { useWallet } from "../lib/wallet";
 import { config, FAUCET_URL } from "../lib/config";
-import { openPeerLink, type PeerLink } from "../lib/peerConnect";
 
 // Centered wallet picker. CIP-30 wallets show whether the extension is
 // installed; missing ones link to their official site. A burner key kept in
@@ -68,21 +67,6 @@ export function ConnectModal({ onClose }: { onClose: () => void }) {
   ];
   const found = rows.filter((w) => w.ok);
   const missing = rows.filter((w) => !w.ok);
-
-  // CIP-45: a code a web or phone wallet can link with, shown on request.
-  const [peer, setPeer] = useState<{ state: "off" } | { state: "starting" } | { state: "ready"; link: PeerLink } | { state: "failed"; why: string }>({ state: "off" });
-  const [codeCopied, setCodeCopied] = useState(false);
-  const showCode = () => {
-    setPeer({ state: "starting" });
-    openPeerLink((walletId) => {
-      // The wallet's API is now in the page: list it and link it straight away.
-      rescan();
-      setPending(walletId);
-      void connect(walletId);
-    })
-      .then((link) => setPeer({ state: "ready", link }))
-      .catch((e) => setPeer({ state: "failed", why: e instanceof Error ? e.message : String(e) }));
-  };
 
   const pick = (id: string) => {
     setPending(id);
@@ -208,59 +192,6 @@ export function ConnectModal({ onClose }: { onClose: () => void }) {
                     {w.name}
                   </a>
                 ))}
-              </div>
-            )}
-          </div>
-
-          {/* Wallets with no extension: a web wallet in another tab, or a wallet on a phone. */}
-          <div className="mx-4 mt-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3 py-3">
-            <div className="flex items-center gap-3.5">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-azure">
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M9.5 14.5 14.5 9.5M8 11 6.2 12.8a3.5 3.5 0 0 0 5 5L13 16M16 13l1.8-1.8a3.5 3.5 0 0 0-5-5L11 8" />
-                </svg>
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] text-paper">Web or phone wallet</span>
-                <span className="block text-xs text-mute">No extension: link it with a code (CIP-45)</span>
-              </span>
-              {peer.state === "off" && (
-                <button onClick={showCode} className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-azure hover:underline">
-                  show code →
-                </button>
-              )}
-              {peer.state === "starting" && <Spinner />}
-            </div>
-            {peer.state === "ready" && (
-              <div className="mt-3 flex items-start gap-3">
-                <div
-                  className="h-[104px] w-[104px] shrink-0 overflow-hidden rounded-lg bg-white p-1.5 [&>svg]:h-full [&>svg]:w-full"
-                  // The library draws its own QR code as SVG markup; nothing in it comes from a user.
-                  dangerouslySetInnerHTML={{ __html: peer.link.qrSvg }}
-                />
-                <div className="min-w-0 flex-1 text-xs leading-relaxed text-mute">
-                  In your wallet, open its dApp connect or peer connect screen and scan this, or paste the code:
-                  <button
-                    className="mt-1.5 block w-full break-all rounded-lg bg-ink/70 px-2.5 py-2 text-left font-mono text-[10.5px] text-dim hover:text-paper"
-                    onClick={() => {
-                      void navigator.clipboard.writeText(peer.link.address);
-                      setCodeCopied(true);
-                      setTimeout(() => setCodeCopied(false), 1500);
-                    }}
-                  >
-                    {peer.link.address}
-                    <span className="mt-1 block uppercase tracking-[0.12em] text-azure">{codeCopied ? "copied" : "click to copy"}</span>
-                  </button>
-                  <span className="mt-1.5 block">Waiting for the wallet. It appears above once it links.</span>
-                </div>
-              </div>
-            )}
-            {peer.state === "failed" && (
-              <div className="mt-2 text-xs text-refused">
-                Could not start a link: {peer.why}{" "}
-                <button onClick={showCode} className="underline">
-                  Try again
-                </button>
               </div>
             )}
           </div>
