@@ -133,7 +133,7 @@ const FAQ: [string, ReactNode][] = [
   ],
   [
     "How do I know the contracts are safe?",
-    "Every attack in the threat model has a test that proves the validator refuses it, listed in SECURITY.md, and the Attack lab lets you try them yourself against a live listing. Preprod is the default; on Mainnet, only use amounts you can afford to lose.",
+    "Every attack in the threat model has a test that proves the validator refuses it, listed in SECURITY.md, and the Attack lab lets you try them yourself against a live listing or offer.",
   ],
   [
     "Can I sell only part of a stream?",

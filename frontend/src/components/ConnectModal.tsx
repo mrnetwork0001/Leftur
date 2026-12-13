@@ -245,7 +245,7 @@ export function ConnectModal({ onClose }: { onClose: () => void }) {
                 </a>
               </div>
             ) : (
-              <div className="text-listed">Mainnet: real ADA. Use amounts you can afford to lose.</div>
+              <div className="text-listed">Mainnet: transactions use real ADA.</div>
             )}
           </div>
         </Glass>

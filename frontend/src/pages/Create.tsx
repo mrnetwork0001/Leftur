@@ -170,7 +170,7 @@ export function Create() {
               <Notice tone="warn">Add a {config.label} provider key on the Proof page to create streams on {config.label}.</Notice>
             )}
             {live && !config.testnet && (
-              <Notice tone="warn">Mainnet: this locks real ADA. Use amounts you can afford to lose.</Notice>
+              <Notice tone="info">Mainnet: this locks real ADA in the vault.</Notice>
             )}
             {f.problem && amount !== "" && <p className="text-xs text-listed">{f.problem}</p>}
             <Button

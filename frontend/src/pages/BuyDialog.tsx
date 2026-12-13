@@ -62,7 +62,7 @@ export function BuyDialog({ view, now, feeBps, onClose }: { view: StreamView; no
           )}
           {l.live && !config.testnet && (
             <div className="mt-4">
-              <Notice tone="warn">Mainnet: you pay real ADA. Use amounts you can afford to lose.</Notice>
+              <Notice tone="info">Mainnet: you pay in real ADA.</Notice>
             </div>
           )}
           <TxStatus state={state} />

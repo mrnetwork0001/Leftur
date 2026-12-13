@@ -162,7 +162,6 @@ export function Layout() {
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-mute">
               A liquid secondary market for locked vesting streams on Cardano: listings, offers, partial sales and
               one-transaction payroll. Built on the IOG contracts-library.
-              On Mainnet, use amounts you can afford to lose.
             </p>
             <div className="mt-5">
               <NetworkBadge />
