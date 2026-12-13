@@ -6,6 +6,7 @@ import { VestingChart } from "../components/VestingChart";
 import { Button, Field, Glass, GlassHead, inputCls, Notice, PageHeader, Segmented } from "../components/ui";
 import {
   ADA,
+  CREATE_FEE_BPS,
   assetInfoOf,
   balanceOf,
   cleanAmount,
@@ -16,6 +17,7 @@ import {
   heldOrAda,
   minLock,
   parseAmount,
+  unitsToText,
   useWalletAssets,
 } from "../lib/assets";
 import { decimalsOf, type StreamView } from "../lib/streams";
@@ -42,6 +44,27 @@ function linkedDuration(): { preset: Preset; span: number } {
   const match = (Object.keys(PRESETS) as Preset[]).find((p) => PRESETS[p] === span);
   // No preset matches: none is highlighted, and the dates carry the length.
   return { preset: match ?? ("custom" as Preset), span };
+}
+
+// ADA a stream needs beyond what it locks: the ADA that travels with the Position NFT and the network
+// fee, plus for a token stream the vault's and the fee output's ledger minimums. Estimates, kept slightly high.
+const ADA_EXTRA_FOR_ADA_STREAM = 2_500_000n;
+const ADA_EXTRA_FOR_TOKEN_STREAM = 5_000_000n;
+
+/** The most a wallet can lock so that the amount, its 0.25% fee and the ADA extras fit what it holds. */
+function maxLock(unit: string, balance: bigint | null, lovelace: bigint | null): bigint {
+  if (balance === null) return 0n;
+  if (unit !== ADA) {
+    let u = (balance * 10_000n) / (10_000n + CREATE_FEE_BPS);
+    while (u > 0n && u + createFee(u) > balance) u -= 1n;
+    return u;
+  }
+  const spare = (lovelace ?? 0n) - ADA_EXTRA_FOR_ADA_STREAM;
+  if (spare <= 0n) return 0n;
+  let u = (spare * 10_000n) / (10_000n + CREATE_FEE_BPS);
+  if (feePaid(ADA, createFee(u)) > createFee(u)) u = spare - feePaid(ADA, 1n);
+  // Whole hundredths of an ADA, so Max reads cleanly.
+  return u > 0n ? u - (u % 10_000n) : 0n;
 }
 
 export function Create() {
@@ -78,15 +101,26 @@ export function Create() {
     const e = new Date(end).getTime();
     const units = parseAmount(amount, asset.decimals) ?? 0n;
     const balance = balanceOf(unit, assets);
+    const lovelace = balanceOf(ADA, assets);
+    const fee = createFee(units);
+    // What the wallet must hold: the amount and its fee in the asset, and ADA for deposits and the network fee.
+    const needAsset = units + (isAda ? feePaid(ADA, fee) + ADA_EXTRA_FOR_ADA_STREAM : fee);
+    const over = balance !== null && units > 0n && needAsset > balance;
+    const shortAda = !isAda && lovelace !== null && lovelace < ADA_EXTRA_FOR_TOKEN_STREAM;
     let problem: string | null = null;
     // Amounts become base units with the token's decimals, so wait until they are known.
     if (!tokenReady(unit)) problem = `Reading ${asset.ticker}'s decimals from the chain.`;
     else if (units < minLock(unit))
       problem = isAda ? "Lock at least 2 ADA." : `Lock at least ${fmtUnits(minLock(unit), asset.decimals)} ${asset.ticker}.`;
-    else if (!isAda && balance !== null && units > balance) {
-      problem = `This wallet holds ${fmtUnits(balance, asset.decimals)} ${asset.ticker}.`;
-    } else if (!(e > s)) problem = "The end must be after the start.";
-    return { units, fee: createFee(units), s, e, problem, valid: problem === null };
+    else if (over)
+      problem = isAda
+        ? `More than this wallet can lock. It holds ${fmtUnits(balance!, 6)} ADA; this needs ${fmtUnits(needAsset, 6)} ADA with the fee, the deposit and the network fee.`
+        : `More than this wallet holds. It has ${fmtUnits(balance!, asset.decimals)} ${asset.ticker}; this needs ${fmtUnits(needAsset, asset.decimals)} ${asset.ticker} with the 0.25% fee.`;
+    else if (shortAda)
+      problem = `A token stream also needs about ${fmtUnits(ADA_EXTRA_FOR_TOKEN_STREAM, 6)} ADA for deposits and the network fee. This wallet holds ${fmtUnits(lovelace!, 6)} ADA.`;
+    else if (!(e > s)) problem = "The end must be after the start.";
+    const max = maxLock(unit, balance, lovelace);
+    return { units, fee, s, e, problem, valid: problem === null, over, balance, max };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tokens: tokenReady changed
   }, [amount, start, end, unit, isAda, asset.decimals, asset.ticker, assets, tokens]);
   const show = (v: bigint) => `${fmtUnits(v, asset.decimals)} ${asset.ticker}`;
@@ -144,13 +178,33 @@ export function Create() {
                 <input
                   inputMode={asset.decimals > 0 ? "decimal" : "numeric"}
                   value={amount}
+                  aria-invalid={f.over}
                   onChange={(e) => setAmount(cleanAmount(e.target.value, asset.decimals))}
-                  className={`${inputCls} num pr-24 text-lg`}
+                  className={`${inputCls} num pr-24 text-lg ${f.over ? "!border-refused/70 !ring-refused/30" : ""}`}
                 />
                 <span className="absolute right-4 top-1/2 max-w-20 -translate-y-1/2 truncate text-sm text-mute">
                   {asset.ticker}
                 </span>
               </div>
+              {f.balance !== null && (
+                <div className="mt-1.5 flex items-start justify-between gap-3 text-xs">
+                  <span className={f.over ? "text-refused" : "text-mute"}>
+                    {f.over ? "More than this wallet holds, with the fee." : ""}
+                  </span>
+                  <span className="shrink-0 text-mute">
+                    Balance <span className="num text-dim">{fmtUnits(f.balance, asset.decimals)}</span>
+                    {f.max > 0n && (
+                      <button
+                        type="button"
+                        onClick={() => setAmount(unitsToText(f.max, asset.decimals))}
+                        className="ml-2 rounded-full border border-white/10 px-2 py-0.5 font-mono text-[10.5px] uppercase tracking-[0.1em] text-azure transition hover:border-azure/50"
+                      >
+                        Max
+                      </button>
+                    )}
+                  </span>
+                </div>
+              )}
             </Field>
             <Field label="Duration" group>
               <Segmented<Preset>
