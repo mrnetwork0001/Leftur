@@ -208,7 +208,7 @@ export function Landing() {
           </div>
 
           <div className="relative mx-auto w-full max-w-[520px] animate-rise [animation-delay:150ms]">
-            <AtomicSwap />
+            <AtomicSwap cycle />
             <p className="relative mt-10 text-sm leading-relaxed text-mute">
               One sale is one transaction: the Position NFT goes to the buyer, the ADA to the seller, 0.5% to the
               treasury. <span className="text-faint">Enforced by leftur_market, not by this site.</span>
