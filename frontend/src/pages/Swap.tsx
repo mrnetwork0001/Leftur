@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { ConnectModal } from "../components/ConnectModal";
 import { TxStatus, useTx } from "../components/TxStatus";
-import { Button, Glass, GlassHead, inputCls, Notice, Pill, Spinner } from "../components/ui";
+import { CoinMark } from "../components/CoinMark";
+import { Button, Glass, GlassHead, Notice, Pill, Spinner } from "../components/ui";
 import { balanceOf, cleanAmount, fmtUnits, parseAmount, unitsToText, useWalletAssets } from "../lib/assets";
 import { config, explorer, switchNetwork } from "../lib/config";
 import {
@@ -460,19 +462,89 @@ export function Swap() {
 }
 
 function TokenSelect({ value, onChange, label }: { value: string; onChange: (unit: string) => void; label: string }) {
+  // The list is drawn on the page body (the swap card clips what overflows it), under the button.
+  const [at, setAt] = useState<{ top: number; right: number } | null>(null);
+  const open = at !== null;
+  const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const cur = SWAP_TOKENS.find((t) => t.unit === value) ?? SWAP_TOKENS[0]!;
+  const toggle = () => {
+    if (open || !box.current) return setAt(null);
+    const r = box.current.getBoundingClientRect();
+    setAt({ top: r.bottom + 8, right: window.innerWidth - r.right });
+  };
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setAt(null);
+    const away = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!box.current?.contains(t) && !list.current?.contains(t)) close();
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && close();
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
   return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={`${inputCls} !w-auto shrink-0 cursor-pointer !rounded-full !py-2 pr-8 font-medium`}
-    >
-      {SWAP_TOKENS.map((t) => (
-        <option key={t.unit} value={t.unit}>
-          {t.ticker}
-        </option>
-      ))}
-    </select>
+    <div ref={box} className="relative shrink-0">
+      <button
+        type="button"
+        aria-label={`${label}: ${cur.ticker}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={toggle}
+        className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1.5 pl-1.5 pr-3 text-[15px] font-medium text-paper transition hover:border-white/25"
+      >
+        <CoinMark ticker={cur.ticker} size={26} />
+        <span>{cur.ticker}</span>
+        <svg viewBox="0 0 16 16" className={`h-3.5 w-3.5 text-mute transition ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.6">
+          <path d="m4 6 4 4 4-4" />
+        </svg>
+      </button>
+      {at &&
+        createPortal(
+          <div
+            ref={list}
+            role="listbox"
+            aria-label={label}
+            style={{ position: "fixed", top: at.top, right: at.right }}
+            className="z-[60] w-60 overflow-hidden rounded-2xl border border-white/10 bg-[#0d111b] p-1.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)]"
+          >
+            {SWAP_TOKENS.map((t) => (
+              <button
+                key={t.unit}
+                type="button"
+                role="option"
+                aria-selected={t.unit === value}
+                onClick={() => {
+                  onChange(t.unit);
+                  setAt(null);
+                }}
+                className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition ${
+                  t.unit === value ? "bg-cobalt/[0.14]" : "hover:bg-white/[0.05]"
+                }`}
+              >
+                <CoinMark ticker={t.ticker} size={28} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-paper">{t.ticker}</span>
+                  <span className="block truncate text-xs text-mute">
+                    {t.unit === "lovelace" ? "Cardano" : `${t.name} · USD stablecoin`}
+                  </span>
+                </span>
+                {t.unit === value && <span className="text-xs text-azure">✓</span>}
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </div>
   );
 }
 
