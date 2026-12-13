@@ -6,6 +6,8 @@ import { txLister } from "../lib/history";
 import { decimalsOf, tickerOf } from "../lib/streams";
 import { useWallet } from "../lib/wallet";
 import { fmtAmount } from "../lib/yield";
+import { fmtUnits } from "../lib/assets";
+import { useTokens } from "../lib/tokens";
 
 // How Leftur makes money, in numbers read from the chain: every create, every
 // listing sale and every accepted offer on this network, and the fee each one
@@ -32,8 +34,9 @@ const sessionCache: ActivityCache = {
 const DEFAULT_RATES = { createFeeBps: 25, tradeFeeBps: 50 };
 const pct = (bps: number) => `${bps / 100}%`;
 const ada = (lovelace: bigint, maxFrac = 6) => fmtAmount(lovelace, 6, maxFrac);
+/** Exact, with the asset's own decimals. */
 const amountOf = (unit: string, q: bigint) =>
-  `${fmtAmount(q, decimalsOf(unit), unit === "lovelace" ? 6 : 0)} ${tickerOf(unit)}`;
+  `${unit === "lovelace" ? ada(q) : fmtUnits(q, decimalsOf(unit))} ${tickerOf(unit)}`;
 const when = (t: number | null) =>
   t === null
     ? "—"
@@ -81,6 +84,8 @@ function useActivity() {
 export function Revenue() {
   const { deployment, live } = useWallet();
   const { activity, error, loading, reload } = useActivity();
+  // Fees in other assets show with their tickers and decimals once those are read.
+  useTokens();
   const deployed = deployment?.settingsPolicyId != null;
   const rates = activity?.params ?? DEFAULT_RATES;
   const events = activity?.events ?? [];
@@ -300,7 +305,7 @@ export function Revenue() {
                       <li key={t.unit} className="flex justify-between gap-4 text-sm">
                         <span className="text-dim">{tickerOf(t.unit)}</span>
                         <span className="num text-[13px] text-paper">
-                          {fmtAmount(t.createFees + t.tradeFees, decimalsOf(t.unit), 0)}
+                          {fmtUnits(t.createFees + t.tradeFees, decimalsOf(t.unit))}
                         </span>
                       </li>
                     ))}

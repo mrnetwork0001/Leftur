@@ -9,6 +9,7 @@ import {
   assetInfoOf,
   balanceOf,
   cleanAmount,
+  fitAmount,
   createFee,
   feePaid,
   fmtUnits,
@@ -17,7 +18,8 @@ import {
   parseAmount,
   useWalletAssets,
 } from "../lib/assets";
-import type { StreamView } from "../lib/streams";
+import { decimalsOf, type StreamView } from "../lib/streams";
+import { tokenReady, useTokens } from "../lib/tokens";
 import { useWallet } from "../lib/wallet";
 import { config } from "../lib/config";
 import { intent } from "../lib/intent";
@@ -49,6 +51,7 @@ export function Create() {
   const [recipient, setRecipient] = useState(() => intent().recipient);
   const [amount, setAmount] = useState(() => intent().amount || "20");
   const assets = useWalletAssets();
+  const tokens = useTokens();
   const [picked, setPicked] = useState(ADA);
   // A token that left the wallet (other account, spent) falls back to ADA.
   const unit = heldOrAda(picked, assets);
@@ -67,7 +70,7 @@ export function Create() {
 
   const pick = (next: string) => {
     setPicked(next);
-    setAmount((a) => cleanAmount(next === ADA ? a : a.split(".")[0]!, next === ADA ? 6 : 0));
+    setAmount((a) => fitAmount(a, decimalsOf(next)));
   };
 
   const f = useMemo(() => {
@@ -76,12 +79,16 @@ export function Create() {
     const units = parseAmount(amount, asset.decimals) ?? 0n;
     const balance = balanceOf(unit, assets);
     let problem: string | null = null;
-    if (units < minLock(unit)) problem = isAda ? "Lock at least 2 ADA." : `Lock at least 1 ${asset.ticker}.`;
+    // Amounts become base units with the token's decimals, so wait until they are known.
+    if (!tokenReady(unit)) problem = `Reading ${asset.ticker}'s decimals from the chain.`;
+    else if (units < minLock(unit))
+      problem = isAda ? "Lock at least 2 ADA." : `Lock at least ${fmtUnits(minLock(unit), asset.decimals)} ${asset.ticker}.`;
     else if (!isAda && balance !== null && units > balance) {
       problem = `This wallet holds ${fmtUnits(balance, asset.decimals)} ${asset.ticker}.`;
     } else if (!(e > s)) problem = "The end must be after the start.";
     return { units, fee: createFee(units), s, e, problem, valid: problem === null };
-  }, [amount, start, end, unit, isAda, asset.decimals, asset.ticker, assets]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tokens: tokenReady changed
+  }, [amount, start, end, unit, isAda, asset.decimals, asset.ticker, assets, tokens]);
   const show = (v: bigint) => `${fmtUnits(v, asset.decimals)} ${asset.ticker}`;
 
   const preview: StreamView = {
@@ -135,7 +142,7 @@ export function Create() {
             >
               <div className="relative">
                 <input
-                  inputMode={isAda ? "decimal" : "numeric"}
+                  inputMode={asset.decimals > 0 ? "decimal" : "numeric"}
                   value={amount}
                   onChange={(e) => setAmount(cleanAmount(e.target.value, asset.decimals))}
                   className={`${inputCls} num pr-24 text-lg`}

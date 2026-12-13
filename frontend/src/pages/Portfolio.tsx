@@ -6,6 +6,7 @@ import { Button, Glass, Notice, PageHeader, Stat, StatGrid, StatePill, VestingBa
 import { useHoldings } from "../lib/holdings";
 import { offerKey, useOffers, type Offer } from "../lib/offers";
 import { useNow, useStreams, type StreamView } from "../lib/streams";
+import { TokenTag } from "../components/AssetPicker";
 import { claimable, fmtAmount, fmtDuration, vestedQuantity } from "../lib/yield";
 import { config } from "../lib/config";
 
@@ -30,7 +31,8 @@ function PositionCard({ view, now, offers }: { view: StreamView; now: number; of
         </div>
         <StatePill state={view.state} />
       </div>
-      <div className="mt-3 empty:hidden">
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 empty:hidden">
+        <TokenTag unit={view.asset.unit} />
         <OffersChip offers={offers} now={now} to={`/stream/${view.id}`} />
       </div>
       <div className="mt-5">

@@ -11,6 +11,7 @@ import {
   assetInfoOf,
   balanceOf,
   cleanAmount,
+  fitAmount,
   createFee,
   feePaid,
   fmtUnits,
@@ -20,6 +21,8 @@ import {
   useWalletAssets,
 } from "../lib/assets";
 import { config } from "../lib/config";
+import { decimalsOf } from "../lib/streams";
+import { tokenReady, useTokens } from "../lib/tokens";
 import { shortAddr, useWallet } from "../lib/wallet";
 
 const DAY = 86_400_000;
@@ -70,6 +73,7 @@ export function Payroll() {
 
   // A token that left the wallet (other account, spent) falls back to ADA.
   const unit = heldOrAda(picked, assets);
+  const tokens = useTokens();
   const asset = assetInfoOf(unit);
   const isAda = unit === ADA;
   const show = (v: bigint) => `${fmtUnits(v, asset.decimals)} ${asset.ticker}`;
@@ -83,7 +87,7 @@ export function Payroll() {
 
   const pick = (next: string) => {
     setPicked(next);
-    if (next !== ADA) setRows((rs) => rs.map((r) => ({ ...r, amount: cleanAmount(r.amount.split(".")[0]!, 0) })));
+    setRows((rs) => rs.map((r) => ({ ...r, amount: fitAmount(r.amount, decimalsOf(next)) })));
   };
 
   const setRow = (id: number, patch: Partial<Row>) =>
@@ -103,7 +107,7 @@ export function Payroll() {
       kept.map((r) => ({
         id: nextId.current++,
         address: r.address,
-        amount: cleanAmount(isAda ? r.amount : r.amount.split(".")[0]!, asset.decimals),
+        amount: fitAmount(r.amount, asset.decimals),
       })),
     );
     setCsvNote(
@@ -124,7 +128,7 @@ export function Payroll() {
         error = addressError(r.address);
         if (!error) {
           if (units === null || units <= 0n) error = "Enter an amount above zero.";
-          else if (units < minLock(unit)) error = "An ADA stream locks at least 2 ADA.";
+          else if (units < minLock(unit)) error = isAda ? "An ADA stream locks at least 2 ADA." : "Enter an amount above zero.";
         }
       }
       return { row: r, blank, units: error || blank ? 0n : (units ?? 0n), error };
@@ -137,14 +141,17 @@ export function Payroll() {
     const paid = feePaid(unit, fee);
     const balance = balanceOf(unit, assets);
     let problem: string | null = null;
-    if (checked.some((c) => c.error)) problem = "Fix the rows marked in red.";
+    // Amounts become base units with the token's decimals, so wait until they are known.
+    if (!tokenReady(unit)) problem = `Reading ${asset.ticker}'s decimals from the chain.`;
+    else if (checked.some((c) => c.error)) problem = "Fix the rows marked in red.";
     else if (checked.some((c) => c.blank)) problem = "Fill in or remove the empty rows.";
     else if (!(e > s)) problem = "The end must be after the start.";
     else if (balance !== null && total + paid > balance) {
       problem = `This wallet holds ${fmtUnits(balance, asset.decimals)} ${asset.ticker}. The run needs ${fmtUnits(total + paid, asset.decimals)} ${asset.ticker}${isAda ? " plus network fees and deposits" : ""}.`;
     }
     return { s, e, checked, ready, total, fee, paid, problem, valid: problem === null && ready.length > 0 };
-  }, [rows, start, end, unit, isAda, asset.decimals, asset.ticker, assets]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tokens: tokenReady changed
+  }, [rows, start, end, unit, isAda, asset.decimals, asset.ticker, assets, tokens]);
 
   const submit = async () => {
     const batch = f.ready.map((c) => ({ recipient: c.row.address.trim(), units: c.units }));
@@ -224,7 +231,7 @@ export function Payroll() {
                     rows={5}
                     spellCheck={false}
                     aria-label="CSV lines of address,amount"
-                    placeholder={`${addressPrefix()}…,${isAda ? "250" : "1000"}\n${addressPrefix()}…,${isAda ? "400.5" : "2500"}`}
+                    placeholder={`${addressPrefix()}…,${isAda ? "250" : "1000"}\n${addressPrefix()}…,${asset.decimals > 0 ? "400.5" : "2500"}`}
                     className={`${inputCls} resize-y font-mono text-[12px] leading-relaxed`}
                   />
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
@@ -266,7 +273,7 @@ export function Payroll() {
                       />
                       <div className="relative">
                         <input
-                          inputMode={isAda ? "decimal" : "numeric"}
+                          inputMode={asset.decimals > 0 ? "decimal" : "numeric"}
                           value={c.row.amount}
                           onChange={(e) => setRow(c.row.id, { amount: cleanAmount(e.target.value, asset.decimals) })}
                           placeholder="0"

@@ -5,6 +5,7 @@ import { OffersChip } from "../components/Offers";
 import { useOffers } from "../lib/offers";
 import { Button, Glass, Notice, PageHeader, Pill, Segmented, Stat, StatGrid, StatePill, VestingBar } from "../components/ui";
 import { useStreams, type StreamView } from "../lib/streams";
+import { TokenTag } from "../components/AssetPicker";
 import { fmtAmount, fmtDuration, fmtPct, quote, vestedQuantity } from "../lib/yield";
 import { BuyDialog } from "./BuyDialog";
 import { config } from "../lib/config";
@@ -157,7 +158,8 @@ export function Exchange() {
                       {v.category} · {v.position.slice(0, 8)}
                       {v.demo && <span className="text-listed"> · demo</span>}
                     </div>
-                    <div className="mt-1.5 empty:hidden">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
+                      <TokenTag unit={v.asset.unit} />
                       <OffersChip offers={byUnit.get(v.id)} now={now} />
                     </div>
                   </div>
@@ -166,7 +168,7 @@ export function Exchange() {
                   <StatePill state={v.state} />
                 </Cell>
                 <Cell label="Locked" right>
-                  {fmtAmount(s.locked, v.asset.decimals, 0)} {v.asset.ticker !== "ADA" && v.asset.ticker}
+                  {fmtAmount(s.locked, v.asset.decimals, v.asset.unit === "lovelace" ? 0 : Math.min(2, v.asset.decimals))} {v.asset.ticker !== "ADA" && v.asset.ticker}
                 </Cell>
                 <Cell label="Vested" right>
                   <div className="ml-auto w-full max-w-[120px]">
@@ -175,7 +177,7 @@ export function Exchange() {
                   </div>
                 </Cell>
                 <Cell label="Ask" right>
-                  {v.listing ? `${fmtAmount(v.listing.ask.amount, v.listing.ask.decimals, 0)}${v.listing.ask.ticker !== "ADA" ? ` ${v.listing.ask.ticker}` : ""}` : <span className="text-faint">—</span>}
+                  {v.listing ? `${fmtAmount(v.listing.ask.amount, v.listing.ask.decimals, v.listing.ask.unit === "lovelace" ? 0 : Math.min(2, v.listing.ask.decimals))}${v.listing.ask.ticker !== "ADA" ? ` ${v.listing.ask.ticker}` : ""}` : <span className="text-faint">—</span>}
                 </Cell>
                 <Cell label="Discount" right>
                   {q ? fmtPct(q.discountPct) : <span className="text-faint">—</span>}

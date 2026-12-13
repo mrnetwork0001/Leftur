@@ -22,6 +22,7 @@ import { useHoldings } from "../lib/holdings";
 import { useOffers } from "../lib/offers";
 import { findDemo, useNow, useStreams, type StreamView } from "../lib/streams";
 import { useWallet } from "../lib/wallet";
+import { TokenTag } from "../components/AssetPicker";
 import { claimable, fmtAmount, fmtDuration, fmtPct, quote, vestedQuantity } from "../lib/yield";
 import { BuyDialog } from "./BuyDialog";
 import { config } from "../lib/config";
@@ -105,6 +106,7 @@ export function StreamPage() {
           right={
             <div className="flex flex-wrap gap-2">
               <StatePill state={view.state} />
+              <TokenTag unit={view.asset.unit} />
               {view.demo ? <Pill tone="demo">demo sample</Pill> : <Pill tone={config.testnet ? "listed" : "live"} dot>{config.network}</Pill>}
             </div>
           }
@@ -204,7 +206,7 @@ export function StreamPage() {
             <div className="grid grid-cols-2 gap-6 p-5 md:grid-cols-4">
               <Stat label="Vested" value={`${s.total > 0n ? (Number((vested * 10_000n) / s.total) / 100).toFixed(1) : 0}%`} />
               <Stat label="Claimable now" value={fmtAmount(c, view.asset.decimals, 2)} accent hint={view.asset.ticker} />
-              <Stat label="In the vault" value={fmtAmount(s.locked, view.asset.decimals, 0)} hint={view.asset.ticker} />
+              <Stat label="In the vault" value={fmtAmount(s.locked, view.asset.decimals, view.asset.unit === "lovelace" ? 0 : Math.min(2, view.asset.decimals))} hint={view.asset.ticker} />
               <Stat label="Time left" value={fmtDuration(s.end - now)} hint={now < s.start ? "not started" : undefined} />
             </div>
             <div className="px-3 pb-4">

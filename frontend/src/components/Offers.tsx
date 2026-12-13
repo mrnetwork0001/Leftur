@@ -8,6 +8,7 @@ import { MIN_ADA_OFFER, bestOffer, isExpired, offerFee, offerKey, openOffers, ty
 import { decimalsOf, tickerOf, type StreamView } from "../lib/streams";
 import { shortAddr, useWallet } from "../lib/wallet";
 import { claimable, fmtAmount, fmtDuration, fmtPct, quote } from "../lib/yield";
+import { useTokens } from "../lib/tokens";
 
 const DAY = 86_400_000;
 
@@ -38,6 +39,7 @@ export function ExpiryPill({ offer, now }: { offer: Offer; now: number }) {
 
 /** Small "2 offers · best 1,200 ADA" marker for lists. Renders nothing without open offers. */
 export function OffersChip({ offers, now, to }: { offers: Offer[] | undefined; now: number; to?: string }) {
+  useTokens();
   const open = openOffers(offers, now);
   const best = bestOffer(offers, now);
   if (!best) return null;
@@ -94,6 +96,7 @@ function OfferRow({
 }) {
   const { leftur, provider } = useWallet();
   const { state, run } = useTx();
+  useTokens();
   const d = offer.datum;
   const expired = isExpired(offer, now);
   const q = d.offerUnit === view.asset.unit ? quote(view.stream, Number(d.offerAmount), now) : null;

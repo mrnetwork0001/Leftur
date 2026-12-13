@@ -6,6 +6,8 @@ import { TxStatus, inFlight, useTx } from "./TxStatus";
 import type { StreamView } from "../lib/streams";
 import { claimable, fmtAmount, fmtPct, quote } from "../lib/yield";
 import { useWallet } from "../lib/wallet";
+import { cleanAmount, parseAmount } from "../lib/assets";
+import { tokenReady, useTokens } from "../lib/tokens";
 
 const DAY = 86_400_000;
 
@@ -45,8 +47,11 @@ export function ListForm({ view, now }: { view: StreamView; now: number }) {
   const { state, run } = useTx();
   const [ask, setAsk] = useState(() => (intent().action === "list" ? intent().amount : ""));
   const [days, setDays] = useState(() => (intent().action === "list" ? intent().days : ""));
+  useTokens();
   const dec = view.asset.decimals;
-  const askUnits = ask ? BigInt(Math.round(Number(ask) * 10 ** dec)) : 0n;
+  // The ask is typed in display units; it can only become base units once the token's decimals are known.
+  const ready = tokenReady(view.asset.unit);
+  const askUnits = ready ? (parseAmount(ask, dec) ?? 0n) : 0n;
   const q = askUnits > 0n ? quote(view.stream, Number(askUnits), now) : null;
   const c = claimable(view.stream, now);
 
@@ -57,7 +62,7 @@ export function ListForm({ view, now }: { view: StreamView; now: number }) {
           <input
             inputMode="decimal"
             value={ask}
-            onChange={(e) => setAsk(e.target.value.replace(/[^0-9.]/g, ""))}
+            onChange={(e) => setAsk(cleanAmount(e.target.value, dec))}
             placeholder={fmtAmount(view.stream.locked, dec, 0).replace(/,/g, "")}
             className={`${inputCls} num`}
           />
@@ -72,6 +77,7 @@ export function ListForm({ view, now }: { view: StreamView; now: number }) {
           />
         </Field>
       </div>
+      {!ready && <p className="mt-3 text-xs text-mute">Reading {view.asset.ticker}'s decimals from the chain.</p>}
       {q && (
         <p className="mt-3 text-xs leading-relaxed text-dim">
           {fmtPct(q.discountPct)} below face value · buyer's implied APY <span className="text-azure">{fmtPct(q.apy)}</span>
