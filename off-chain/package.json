@@ -14,6 +14,10 @@
     "./node": {
       "types": "./dist/node.d.ts",
       "import": "./dist/node.js"
+    },
+    "./mcp": {
+      "types": "./dist/mcp.d.ts",
+      "import": "./dist/mcp.js"
     }
   },
   "files": [
@@ -36,8 +40,10 @@
   "dependencies": {
     "@contracts-library/meshjs": "0.2.0",
     "@meshsdk/core": "2.0.1",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@noble/hashes": "1.8.2",
-    "dotenv": "^16.4.0"
+    "dotenv": "^16.4.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
