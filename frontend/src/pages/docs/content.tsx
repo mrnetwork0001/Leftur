@@ -102,16 +102,33 @@ export const DOCS: DocGroup[] = [
             <h2>Why it works</h2>
             <ul>
               <li>
-                <strong>Nobody can cancel a stream.</strong> Once created, a vault only pays out to the NFT holder on the
-                vesting schedule. That makes a position safe to price and to buy.
+                <strong>Nobody can cancel a stream early.</strong> Once created, a vault only pays out to the NFT holder on
+                the vesting schedule. The sponsor can take back only what is still unclaimed after the recovery date. That
+                makes a position safe to price and to buy.
               </li>
               <li>
                 <strong>The swap is trustless.</strong> The market validator only lets the NFT leave a listing when the
-                seller and the protocol treasury are paid in the same transaction.
+                seller and the protocol treasury are paid in the same transaction. Offers work the same way in reverse: the
+                bidder's funds only move when the NFT reaches the bidder.
               </li>
               <li>
                 <strong>The maths is the library's.</strong> Unlock arithmetic comes unmodified from IOG's contracts-library
                 (<code>vesting/linear</code>); protocol parameters live in its <code>settings</code> UTxO.
+              </li>
+            </ul>
+            <h2>What you can do</h2>
+            <ul>
+              <li>
+                <strong>Create</strong> one stream, or a whole <strong>payroll</strong> of up to 40 streams in one
+                transaction.
+              </li>
+              <li>
+                <strong>Claim</strong> what has vested at any time, and <strong>split</strong> a position in two to sell
+                only part of it.
+              </li>
+              <li>
+                <strong>List</strong> a position at a fixed price, <strong>buy</strong> one, or make an{" "}
+                <strong>offer</strong> on any stream, listed or not.
               </li>
             </ul>
             <h2>Who it is for</h2>
@@ -132,20 +149,13 @@ export const DOCS: DocGroup[] = [
         slug: "quickstart",
         title: "Try it in",
         accent: "two minutes.",
-        blurb: "Network, provider key, wallet, first stream.",
+        blurb: "Network, wallet, first stream. No sign-up.",
         body: () => (
           <>
             <ol>
               <li>
                 <strong>Pick a network.</strong> The switch in the app header moves between Preprod (test ADA) and Mainnet
                 (real ADA). Start on Preprod.
-              </li>
-              <li>
-                <strong>Add a provider key</strong> on the <Link to="/verify">Proof</Link> page. Any of: a free{" "}
-                <a href="https://blockfrost.io" target="_blank" rel="noreferrer">Blockfrost</a> project id for the network, a{" "}
-                <a href="https://koios.rest" target="_blank" rel="noreferrer">Koios</a> token, or a Blockfrost port from{" "}
-                <a href="https://demeter.run" target="_blank" rel="noreferrer">Demeter</a> (its endpoint and API key). The
-                key stays in your browser.
               </li>
               <li>
                 <strong>Connect a wallet.</strong> Lace, Eternl, Vespr, Typhon or Yoroi, set to the same network. On
@@ -161,7 +171,20 @@ export const DOCS: DocGroup[] = [
                 <Link to="/exchange">Exchange</Link>.
               </li>
             </ol>
-            <p>Without a key the Exchange shows clearly labelled demo samples, so you can explore the pricing first.</p>
+            <p>
+              There is nothing to set up. The app reads the chain through Leftur's shared connection, which adds the
+              provider key on the server, so no key is ever sent to your browser. The <strong>?</strong> button in the
+              header starts a one-minute tour of the app.
+            </p>
+            <h2>Your own provider key (optional)</h2>
+            <p>
+              To read the chain through your own account instead, open the <Link to="/verify">Proof</Link> page and choose{" "}
+              <strong>Use your own key</strong>. Any of these works: a free{" "}
+              <a href="https://blockfrost.io" target="_blank" rel="noreferrer">Blockfrost</a> project id for the network, a{" "}
+              <a href="https://koios.rest" target="_blank" rel="noreferrer">Koios</a> token, or a Blockfrost port from{" "}
+              <a href="https://demeter.run" target="_blank" rel="noreferrer">Demeter</a> (its endpoint and API key). The key is
+              saved in your browser only, one per network. <strong>Back to Leftur's key</strong> undoes it.
+            </p>
           </>
         ),
       },
@@ -180,8 +203,10 @@ export const DOCS: DocGroup[] = [
 cd Leftur
 just frontend      # builds the validators and SDK, then serves http://localhost:5173`}</pre>
             <p>
-              Optional: copy <code>frontend/.env.example</code> to <code>frontend/.env</code> to preset provider keys per
-              network (<code>VITE_PREPROD_…</code>, <code>VITE_MAINNET_…</code>). Without it, paste a key on the Proof page.
+              No key is needed: without a <code>frontend/.env</code>, the app uses Leftur's shared connection, the same one
+              as the live site. To use your own provider, copy <code>frontend/.env.example</code> to{" "}
+              <code>frontend/.env</code> and set a key per network (<code>VITE_PREPROD_…</code>, <code>VITE_MAINNET_…</code>),
+              or paste one on the Proof page.
             </p>
             <h2>Tests</h2>
             <pre>{`just build   # Aiken validators → blueprint → SDK
@@ -265,7 +290,7 @@ just test    # 121 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit 
             <p>
               To sell, the holder locks the NFT at the market script with a <strong>listing datum</strong>: the position,
               the seller's address, the asking asset and amount, and an optional expiry. The seller can cancel at any time
-              and get the NFT back.
+              and get the NFT back. The small ADA deposit that travels with the NFT goes back to the seller when it sells.
             </p>
             <p>
               A buyer spends the listing with <strong>Buy</strong>. In that one transaction the seller must receive the ask
@@ -290,6 +315,20 @@ just test    # 121 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit 
               Example: 10,000 ADA vesting over six months, sold today for 8,800 ADA, is a 12% discount; the buyer collects
               10,000 ADA as it unlocks. The yield is fixed the moment the trade settles, and there is nothing to liquidate.
             </p>
+            <h2>Offers</h2>
+            <p>
+              Anyone can bid on a stream, listed or not. The bidder locks the funds at the offer script with an{" "}
+              <strong>offer datum</strong>: the position, the bidder's address, the amount and an optional expiry. The
+              holder <strong>accepts</strong> in one transaction: the NFT goes to the bidder, the trade fee to the treasury,
+              and the rest of the offer to the holder. The bidder can <strong>withdraw</strong> at any time before that. A
+              listed stream must be cancelled before its holder can accept an offer, since the NFT sits in the listing.
+            </p>
+            <h2>Selling part of a stream</h2>
+            <p>
+              <strong>Split</strong> turns one position into two with the same schedule, so the holder can sell one part and
+              keep the other. The old NFT is burned and two new ones are minted. The two totals add up to the original, and
+              what is still locked is shared in proportion. A split has no fee.
+            </p>
           </>
         ),
       },
@@ -304,9 +343,13 @@ just test    # 121 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit 
               head={["Fee", "Rate", "Paid by", "Example"]}
               rows={[
                 ["Stream creation", "0.25% of each locked asset", "Sponsor", "10,000 ADA stream → 25 ADA"],
-                ["Secondary trade", "0.5% of the ask", "Out of the seller's proceeds", "8,800 ADA sale → 44 ADA; seller gets 8,756"],
+                ["Secondary trade", "0.5% of the price, on a sale or an accepted offer", "Out of the seller's proceeds", "8,800 ADA sale → 44 ADA; seller gets 8,756"],
               ]}
             />
+            <p>
+              A Cardano output cannot hold less than about 1 ADA, so a fee paid in ADA is sent as at least 1.5 ADA. On small
+              streams that floor is more than the percentage. Splits, claims, cancels and withdrawals have no Leftur fee.
+            </p>
             <p>
               Both rates, the treasury address and a pause switch live in a contracts-library <strong>Settings</strong>{" "}
               UTxO. The validators read it as a reference input and only trust it when it carries the Settings NFT fixed in
@@ -316,8 +359,8 @@ just test    # 121 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit 
             <ul>
               <li>Either fee is rejected above 10%, even if the Settings key is compromised.</li>
               <li>
-                <strong>Pause</strong> blocks new streams and new purchases only. Claims, cancels and recovery always work,
-                so the admin can never freeze or seize funds.
+                <strong>Pause</strong> blocks new streams, purchases and accepted offers only. Claims, splits, cancels,
+                offer withdrawals and recovery always work, so the admin can never freeze or seize funds.
               </li>
             </ul>
           </>
@@ -337,7 +380,7 @@ just test    # 121 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit 
           <>
             <ol>
               <li>
-                Open <Link to="/create">Create</Link> with a connected wallet and a provider key.
+                Open <Link to="/create">Create</Link> with a connected wallet.
               </li>
               <li>Enter the amount, pick a duration (or set start and end), and optionally a recipient address.</li>
               <li>
@@ -347,6 +390,13 @@ just test    # 121 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit 
             </ol>
             <p>
               From the CLI: <code>just -f off-chain/Justfile create &lt;ada&gt; &lt;minutes&gt; [recipient]</code>.
+            </p>
+            <h2>Payroll</h2>
+            <p>
+              <Link to="/payroll">Payroll</Link> creates up to 40 streams on one schedule in a single transaction. Type each
+              address and amount, or load a CSV. Every person gets their own vault and Position NFT, and the creation fee is
+              paid once per asset. From the CLI:{" "}
+              <code>just -f off-chain/Justfile batch &lt;ada&gt; &lt;minutes&gt; &lt;recipient…&gt;</code>.
             </p>
           </>
         ),
@@ -366,6 +416,12 @@ just test    # 121 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit 
             <p>
               From the CLI: <code>just -f off-chain/Justfile claim &lt;position&gt;</code>.
             </p>
+            <h2>Split a position</h2>
+            <p>
+              <strong>Split to sell a part</strong>, on a position card or the stream's page, turns it into two positions with the same schedule. Choose how much
+              goes into the first; the second gets the rest. Both new NFTs come to your wallet, so you can list one and keep
+              claiming the other. From the CLI: <code>just -f off-chain/Justfile split &lt;position&gt; &lt;ada&gt;</code>.
+            </p>
           </>
         ),
       },
@@ -373,7 +429,7 @@ just test    # 121 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit 
         slug: "sell-and-buy",
         title: "Sell or buy a",
         accent: "stream.",
-        blurb: "List, cancel, buy.",
+        blurb: "List, cancel, buy, make and accept offers.",
         body: () => (
           <>
             <h2>Sell</h2>
@@ -384,7 +440,7 @@ just test    # 121 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit 
               </li>
               <li>Sign. The NFT moves to the market script; claims pause for you until it sells or you cancel.</li>
               <li>
-                <strong>Cancel listing</strong> returns the NFT at any time, signed by you only.
+                <strong>Cancel the listing</strong> returns the NFT at any time, signed by you only.
               </li>
             </ol>
             <h2>Buy</h2>
@@ -396,6 +452,19 @@ just test    # 121 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit 
               <li>
                 <strong>Buy</strong> shows the face value, discount, implied APY and the claim-before date. Sign, and the NFT
                 is yours in the same transaction that pays the seller and the fee.
+              </li>
+            </ol>
+            <h2>Offers</h2>
+            <ol>
+              <li>
+                On a stream's page, choose <strong>Make an offer</strong> and set the amount and an optional expiry. Your
+                funds wait at the offer script, and you can <strong>withdraw</strong> them at any time until the offer is
+                accepted.
+              </li>
+              <li>
+                The holder sees the offer on <Link to="/portfolio">My streams</Link>, opens the stream and chooses{" "}
+                <strong>Accept</strong>. In one transaction the NFT goes to you, the fee to the treasury and the rest to the
+                holder.
               </li>
             </ol>
           </>
@@ -410,11 +479,11 @@ just test    # 121 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit 
         slug: "validators",
         title: "The",
         accent: "validators.",
-        blurb: "leftur_vault and leftur_market, redeemer by redeemer.",
+        blurb: "leftur_vault, leftur_market and leftur_offer, redeemer by redeemer.",
         body: () => (
           <>
             <p>
-              Two Aiken validators, both parameterised by the Settings NFT (policy and token name). The full specification
+              Three Aiken validators, each parameterised by the Settings NFT (policy and token name). The full specification
               is <a href={`${REPO}/spec/leftur.md`}>spec/leftur.md</a>.
             </p>
             <h2>leftur_vault</h2>
@@ -428,11 +497,26 @@ just test    # 121 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit 
                 ],
                 ["mint", <code>Burn</code>, "Every quantity under the policy is negative."],
                 [
+                  "mint",
+                  <code>CreateMany</code>,
+                  "A payroll run of 1 to 40 streams: one derived NFT per stream, every vault output passes the Create rules, and the treasury gets the summed creation fee per asset, tagged with the seed.",
+                ],
+                [
+                  "mint",
+                  <code>MintSplit</code>,
+                  "The mint side of a split: the vault input is spent with SplitPosition, the old NFT is burned and exactly two derived NFTs are minted.",
+                ],
+                [
                   "spend",
                   <code>Claim</code>,
                   "Finite lower bound required. Before end: the NFT is in an input. At or after end: the NFT is burned. Then contracts-library linear.validate_claim checks the amounts and the continuation.",
                 ],
-                ["spend", <code>Cancel</code>, "Recovery: the locker signs and the whole validity range is after recovery_time."],
+                [
+                  "spend",
+                  <code>SplitPosition</code>,
+                  "Two outputs at the same address with the same schedule; totals positive and adding up to the original; what is still locked shared in proportion. No fee, never paused.",
+                ],
+                ["spend", <code>RecoverRemainder</code>, "The locker signs and the whole validity range is after recovery_time."],
               ]}
             />
             <h2>leftur_market</h2>
@@ -444,6 +528,17 @@ just test    # 121 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit 
                   "Settings read and not paused; ask > 0; before expiry if set; seller paid ask − fee and treasury paid fee, both tagged with this listing's output reference.",
                 ],
                 [<code>Cancel</code>, "The seller's payment key signs. Never paused."],
+              ]}
+            />
+            <h2>leftur_offer</h2>
+            <Table
+              head={["Redeemer", "Rules"]}
+              rows={[
+                [
+                  <code>Accept</code>,
+                  "Settings read and not paused; offer > 0; before expiry if set; the Position NFT delivered to the bidder and the fee to the treasury, both tagged with this offer's output reference. The rest is the holder's proceeds.",
+                ],
+                [<code>Withdraw</code>, "The bidder's payment key signs. Never paused."],
               ]}
             />
           </>
@@ -480,6 +575,16 @@ just test    # 121 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit 
                   <code>vault_continuation_with_tampered_end_time_fails</code>,
                 ],
                 ["Unauthorised cancel", "Cancel requires the seller's key signature", <code>market_cancel_without_signature_fails</code>],
+                [
+                  "Inflating a stream by splitting it",
+                  "The two parts' totals must add up to the original, asset by asset",
+                  <code>split_with_inflated_totals_fails</code>,
+                ],
+                [
+                  "Taking an offer without handing over the NFT",
+                  "Accept counts only when the NFT reaches the bidder, tagged with the offer's output reference",
+                  <code>offer_accept_without_delivering_the_nft_fails</code>,
+                ],
               ]}
             />
             <p>
@@ -536,11 +641,17 @@ await built.sign(); await built.submit();`}</pre>
                 [<code>fetchParams()</code>, "the Settings UTxO and its parameters"],
                 [<code>fetchStreams() / findStream(position)</code>, "open vaults"],
                 [<code>fetchListings() / listingFromTx(hash)</code>, "open listings"],
+                [<code>fetchOffers() / offerFromTx(hash)</code>, "open offers"],
                 [<code>createStream(input)</code>, "{ built, position, unit }"],
+                [<code>createStreams(inputs)</code>, "{ built, positions, units }: a payroll run"],
+                [<code>split(stream, firstTotal)</code>, "{ built, positions, units }: the two new positions"],
                 [<code>claim(stream, now)</code>, "{ built, final, claimed }"],
                 [<code>{"list({ position, askUnit, askAmount, expiry })"}</code>, "built tx"],
                 [<code>buy(listing, now)</code>, "{ built, fee }"],
                 [<code>cancel(listing)</code>, "built tx"],
+                [<code>makeOffer(input)</code>, "built tx"],
+                [<code>acceptOffer(offer, now)</code>, "{ built, fee }"],
+                [<code>withdrawOffer(offer)</code>, "built tx"],
                 [<code>recover(stream, now)</code>, "built tx (sponsor, after recovery time)"],
               ]}
             />
@@ -570,7 +681,7 @@ just smoke-mainnet 12        # small amounts; helper wallets saved and refunded
 just return-smoke mainnet    # recover a helper wallet's funds if a run stopped`}</pre>
             <p>
               Operating: <code>pause</code> / <code>unpause</code>, <code>streams</code>, <code>listings</code>,{" "}
-              <code>recover &lt;position&gt;</code>. See <code>just -f off-chain/Justfile --list</code>.
+              <code>offers</code>, <code>recover &lt;position&gt;</code>. See <code>just -f off-chain/Justfile --list</code>.
             </p>
           </>
         ),
