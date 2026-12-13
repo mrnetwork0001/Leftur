@@ -1,5 +1,5 @@
 import { StreamField } from "./StreamField";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Button, Logo, NetworkBadge } from "./ui";
 import { WalletButton } from "./WalletButton";
@@ -81,34 +81,7 @@ export function Layout() {
                         {l.label}
                       </NavLink>
                     )),
-                    <div key="more" className="group relative">
-                      <button
-                        type="button"
-                        aria-haspopup="true"
-                        className={`${pill(moreLinks.some((l) => pathname.startsWith(l.to)))} inline-flex items-center gap-1.5`}
-                      >
-                        More
-                        <svg viewBox="0 0 12 12" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="1.8">
-                          <path d="M2.5 4.5 6 8l3.5-3.5" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      </button>
-                      <div className="invisible absolute left-1/2 top-full z-40 w-72 -translate-x-1/2 whitespace-normal pt-2 opacity-0 transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
-                        <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#0c0f18] p-1.5 shadow-2xl">
-                          {moreLinks.map((l) => (
-                            <NavLink
-                              key={l.to}
-                              to={l.to}
-                              className={({ isActive }) =>
-                                `block rounded-xl px-3.5 py-2.5 transition hover:bg-white/[0.06] ${isActive ? "bg-white/[0.05]" : ""} ${"narrow" in l ? "lg:hidden" : ""}`
-                              }
-                            >
-                              <div className="text-[13.5px] text-paper">{l.label}</div>
-                              <div className="mt-0.5 text-xs leading-snug text-mute">{l.hint}</div>
-                            </NavLink>
-                          ))}
-                        </div>
-                      </div>
-                    </div>,
+                    <MoreMenu key="more" links={moreLinks} active={moreLinks.some((l) => pathname.startsWith(l.to))} pill={pill} />,
                   ];
 
   return (
@@ -262,6 +235,71 @@ function FooterCol({ title, links }: { title: string; links: [string, string][] 
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/**
+ * The "More" dropdown. Opens on hover or click, and closes when a page is picked, the route
+ * changes, Escape is pressed or the pointer clicks elsewhere.
+ */
+function MoreMenu({
+  links,
+  active,
+  pill,
+}: {
+  links: typeof moreLinks;
+  active: boolean;
+  pill: (active: boolean) => string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+      <button
+        type="button"
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+        className={`${pill(active)} inline-flex items-center gap-1.5`}
+      >
+        More
+        <svg viewBox="0 0 12 12" className={`h-2.5 w-2.5 transition ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.8">
+          <path d="M2.5 4.5 6 8l3.5-3.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      <div
+        className={`absolute left-1/2 top-full z-40 w-72 -translate-x-1/2 whitespace-normal pt-2 transition ${open ? "visible opacity-100" : "invisible opacity-0"}`}
+      >
+        <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#0c0f18] p-1.5 shadow-2xl">
+          {links.map((l) => (
+            <NavLink
+              key={l.to}
+              to={l.to}
+              onClick={() => setOpen(false)}
+              className={({ isActive }) =>
+                `block rounded-xl px-3.5 py-2.5 transition hover:bg-white/[0.06] ${isActive ? "bg-white/[0.05]" : ""} ${"narrow" in l ? "lg:hidden" : ""}`
+              }
+            >
+              <div className="text-[13.5px] text-paper">{l.label}</div>
+              <div className="mt-0.5 text-xs leading-snug text-mute">{l.hint}</div>
+            </NavLink>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
