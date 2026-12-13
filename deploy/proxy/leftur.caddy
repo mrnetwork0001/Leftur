@@ -14,7 +14,7 @@
 leftur-api.38.49.216.120.sslip.io {
 	encode zstd gzip
 
-	@foreign not header_regexp Origin ^(https://(leftur|lefture)(-[a-z0-9-]+)?\.vercel\.app|http://localhost:5173)$
+	@foreign not header_regexp Origin ^(https://(leftur|lefture)(-[a-z0-9-]+)?\.vercel\.app|http://(localhost|127\.0\.0\.1)(:[0-9]+)?)$
 	@bad_method not method GET HEAD POST OPTIONS
 	@post_other {
 		method POST

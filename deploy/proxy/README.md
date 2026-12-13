@@ -6,7 +6,7 @@ the Demeter API key on the server, so no key is shipped to browsers.
 - Live at `https://leftur-api.38.49.216.120.sslip.io/preprod` and `/mainnet`
   (Blockfrost-compatible; the app appends `/api/v0`).
 - Accepts only the app's origins (`leftur*.vercel.app`, `lefture*.vercel.app`,
-  `http://localhost:5173`); anything else gets 403. POST is limited to
+  `http://localhost` or `127.0.0.1` on any port); anything else gets 403. POST is limited to
   `tx/submit` and `utils/txs/evaluate`.
 - Visitors can still use their own Blockfrost or Koios key from the Proof page.
 
