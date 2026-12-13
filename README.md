@@ -136,6 +136,10 @@ now returns the deposit to the seller in the same output as the payment. The
 market validator requires *at least* the ask minus the fee for the seller, so no
 script changed. The buyer funds the minimum ADA that travels with the NFT, and
 that ADA stays in the buyer's wallet with the position.
+Confirmed on Preprod after the fix: a 5 ADA sale
+([`7f8a1041…`](https://preprod.cardanoscan.io/transaction/7f8a1041715cd21906c63d80b441f6e704530ee5ec72247dcb3eead093c97f33))
+paid the seller **6.707620 ADA** in one tagged output, which is 4.975 (the ask
+minus 0.5 %) plus the 1.732620 ADA deposit, and paid the treasury 1.5 ADA.
 
 ## Deployments
 
