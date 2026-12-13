@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { NETWORKS, type Network } from "../../lib/config";
+import { MCP_URL, NETWORKS, type Network } from "../../lib/config";
+import { EXAMPLE_PROMPT, SETUP } from "../../components/AgentsSection";
 import { deploymentFor } from "../../lib/deployment";
 
 // Leftur's docs: one navigation list (groups → pages) drives the sidebar, the
@@ -615,6 +616,105 @@ just test    # 121 Aiken tests, SDK unit tests, full lifecycle on a Yaci DevKit 
   {
     label: "Developers",
     pages: [
+      {
+        slug: "agents",
+        title: "AI agents",
+        accent: "(MCP).",
+        blurb: "Claude, Codex, Cursor and others read the market and prepare transactions you sign.",
+        body: () => (
+          <>
+            <p>
+              <strong>Leftur runs a Model Context Protocol server at</strong> <code>{MCP_URL}</code>. An AI agent such as
+              Claude, Codex, Cursor, Grok, Antigravity or your own can list streams, price them, read a wallet and prepare a
+              transaction for it. The transaction itself still needs the person: it happens only when they sign it with their
+              own wallet.
+            </p>
+            <h2>Connect</h2>
+            <p>The server speaks Streamable HTTP, needs no key and keeps no session, so any MCP client can use the URL directly.</p>
+            <Table head={["Client", "How"]} rows={SETUP.map((x) => [x.label, x.id === "claude-app" ? `${x.hint}: ${x.code}` : <code>{x.code}</code>])} />
+            <p>Then ask in plain words, for example:</p>
+            <pre>{`${EXAMPLE_PROMPT}
+
+What do I hold on Leftur? addr_test1…
+Claim everything I can.
+
+How much has the Leftur treasury earned on Mainnet?`}</pre>
+            <h2>Tools</h2>
+            <Table
+              head={["Tool", "What it returns"]}
+              rows={[
+                [<code>get_protocol</code>, "Live Settings (fee rates, pause, treasury), script addresses, the Position NFT policy, and how many streams, listings and offers are open."],
+                [<code>list_streams</code>, "Open streams with what is locked, vested and claimable; for listings the ask, discount, implied APY and what the seller receives. Sort by APY, discount, end date or size."],
+                [<code>get_stream</code>, "One stream in full: its schedule, recovery date, listing and every open offer."],
+                [<code>quote_stream</code>, "For any price: face value, discount, implied APY, the trade fee and the seller's proceeds."],
+                [<code>get_wallet</code>, "An address's ADA, the Position NFTs it holds with what each can claim, its listings, its offers and the offers it received."],
+                [<code>get_revenue</code>, "Fees the treasury has received from creates, sales and accepted offers, totals per asset and recent events with explorer links."],
+                [<code>prepare_transaction</code>, "create, claim, split, list, cancel_listing, buy, make_offer, accept_offer or withdraw_offer, built for the given address. Returns a summary, an app link and the unsigned transaction."],
+              ]}
+            />
+            <p>
+              Every tool works on <code>preprod</code> (the default) and <code>mainnet</code>. The six read tools only read
+              the chain. None of the seven holds a key, signs or submits anything.
+            </p>
+            <h2>The person signs</h2>
+            <ol>
+              <li>
+                <strong>The agent reads and quotes</strong> with the same pricing code as the app: the discount, the APY and the
+                fees match what the Exchange shows.
+              </li>
+              <li>
+                <strong>The agent prepares.</strong> <code>prepare_transaction</code> builds the transaction for the person's
+                address against the live chain, so a missing NFT, a short balance or a paused protocol shows up before
+                anyone signs.
+              </li>
+              <li>
+                <strong>The person reviews.</strong> <code>approve_url</code> opens the same action in Leftur with the details
+                filled in, for example <code>/stream/&lt;position&gt;?action=buy</code> opens the buy dialog, and{" "}
+                <code>/create?amount=5&amp;minutes=10</code> fills in the create form.
+              </li>
+              <li>
+                <strong>The person signs</strong> in their own wallet, or signs <code>unsigned_tx_cbor</code> with any wallet
+                that holds the key. Until then nothing has moved.
+              </li>
+            </ol>
+            <div className="callout">
+              <p>
+                The server's instructions tell the agent that nothing happens until the person signs, never to report a
+                transaction as done before they confirm it, to say which network it used, and to state amounts and fees and
+                ask before preparing anything on Mainnet.
+              </p>
+            </div>
+            <h2>Limits</h2>
+            <ul>
+              <li>
+                <strong>Freshness.</strong> Market reads are cached for eight seconds. A prepared transaction is valid for a
+                few minutes; prepare it again if it goes stale.
+              </li>
+              <li>
+                <strong>No accounts.</strong> <code>get_wallet</code> works for any public address, as a block explorer does.
+              </li>
+              <li>
+                <strong>ADA amounts.</strong> The prepare tool creates ADA streams and makes ADA offers; token streams and
+                asks in other assets are created in the app.
+              </li>
+            </ul>
+            <h2>Code</h2>
+            <ul>
+              <li>
+                <code>off-chain/src/mcp.ts</code>: the tools, built on the SDK. Given a bare address, the SDK reads its UTxOs
+                and builds the transaction unsigned.
+              </li>
+              <li>
+                <code>frontend/api/mcp.ts</code>: the Vercel function that serves them, one stateless server per request.
+              </li>
+              <li>
+                <code>frontend/src/lib/intent.ts</code>: reads <code>action</code>, <code>amount</code> and the other link
+                fields into the app's forms.
+              </li>
+            </ul>
+          </>
+        ),
+      },
       {
         slug: "sdk",
         title: "The",
