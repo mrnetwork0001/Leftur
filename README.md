@@ -1,5 +1,13 @@
 # Leftur
 
+[![test](https://github.com/mrnetwork0001/Leftur/actions/workflows/test.yml/badge.svg)](https://github.com/mrnetwork0001/Leftur/actions/workflows/test.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Cardano Preprod](https://img.shields.io/badge/Cardano-Preprod-f59e0b.svg)](#preprod)
+[![Cardano Mainnet](https://img.shields.io/badge/Cardano-Mainnet-16a34a.svg)](#mainnet)
+[![Aiken v1.1.24](https://img.shields.io/badge/Aiken-v1.1.24-6d28d9.svg)](https://aiken-lang.org)
+[![MeshJS](https://img.shields.io/badge/MeshJS-2.0-0033ad.svg)](https://meshjs.dev)
+[![contracts-library](https://img.shields.io/badge/IOG-contracts--library-0033ad.svg)](https://github.com/input-output-hk/contracts-library)
+
 **A liquid secondary market for locked vesting streams on Cardano.**
 
 Leftur turns a linear vesting stream into an asset that can be traded. A
