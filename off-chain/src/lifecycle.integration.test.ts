@@ -34,8 +34,20 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const operator = new MeshWallet({ networkId: 0, fetcher: provider, submitter: provider, key: { type: "mnemonic", words } });
     await operator.init();
     const address = await operator.getChangeAddress();
-    await provider.addressTopup(address, "10");
-    await provider.addressTopup(address, "10000");
+    // The devnet faucet can refuse a top-up while its previous one is still
+    // waiting for a block, so retry each one for up to ~30 s.
+    const topup = async (ada: string) => {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await provider.addressTopup(address, ada);
+        } catch (err) {
+          if (attempt >= 15) throw err;
+          await wait(2000);
+        }
+      }
+    };
+    await topup("10");
+    await topup("10000");
     for (let i = 0; i < 60 && (await provider.fetchAddressUTxOs(address)).length < 2; i++) await wait(1000);
 
     const network = await resolveNetwork(
