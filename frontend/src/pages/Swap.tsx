@@ -54,7 +54,11 @@ export function Swap() {
   const { state, run } = useTx();
 
   const [from, setFrom] = useState(ADA);
-  const [to, setTo] = useState(STABLECOINS[0]!.unit);
+  // ?to=USDM (from the create page's "Swap for some") starts on that stablecoin.
+  const [to, setTo] = useState(() => {
+    const want = new URLSearchParams(window.location.search).get("to")?.toLowerCase();
+    return (STABLECOINS.find((c) => c.ticker.toLowerCase() === want) ?? STABLECOINS[0]!).unit;
+  });
   const [amount, setAmount] = useState("100");
   const [slippage, setSlippage] = useState<Slippage>(0.5);
   const [q, setQ] = useState<QuoteState>({ kind: "idle" });
