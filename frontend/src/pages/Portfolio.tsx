@@ -92,6 +92,8 @@ export function Portfolio() {
 
   const held = (streams ?? []).filter((v) => !v.demo && holdings?.units.has(v.id));
   const listed = (streams ?? []).filter((v) => !v.demo && v.state === "listed" && v.listing?.seller === address);
+  // Until both the streams and the wallet are read, a count of 0 would be a guess.
+  const ready = streams !== null && holdings !== null;
   const claimableAda = held.filter((v) => v.asset.unit === "lovelace").reduce((a, v) => a + claimable(v.stream, now), 0n);
 
   return (
@@ -134,13 +136,13 @@ export function Portfolio() {
         <>
           <StatGrid className="mt-10">
             <Stat label="Wallet balance" value={holdings ? fmtAmount(holdings.lovelace, 6, 2) : "…"} hint="ADA" />
-            <Stat label="Positions held" value={held.length} />
-            <Stat label="Claimable now" value={fmtAmount(claimableAda, 6, 2)} accent hint="ADA across positions" />
-            <Stat label="Listed by you" value={listed.length} />
+            <Stat label="Positions held" value={ready ? held.length : "…"} />
+            <Stat label="Claimable now" value={ready ? fmtAmount(claimableAda, 6, 2) : "…"} accent hint="ADA across positions" />
+            <Stat label="Listed by you" value={streams !== null ? listed.length : "…"} />
           </StatGrid>
 
           <h2 className="label mt-14">Held positions</h2>
-          {streams === null || holdings === null ? (
+          {!ready ? (
             <p className="mt-4 text-sm text-mute">Reading {config.label}…</p>
           ) : held.length === 0 ? (
             <Glass className="mt-4 px-6 py-12 text-center">
@@ -164,7 +166,9 @@ export function Portfolio() {
           )}
 
           <h2 className="label mt-14">Your listings</h2>
-          {listed.length === 0 ? (
+          {streams === null ? (
+            <p className="mt-4 text-sm text-mute">Reading {config.label}…</p>
+          ) : listed.length === 0 ? (
             <p className="mt-4 text-sm text-mute">No open listings.</p>
           ) : (
             <Glass className="mt-4 divide-y divide-white/[0.05]">
