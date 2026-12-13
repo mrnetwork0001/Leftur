@@ -3,5 +3,6 @@
   "installCommand": "npm ci && npm --prefix ../off-chain ci",
   "buildCommand": "npm --prefix ../off-chain run build && npm run build",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "functions": { "api/mcp.ts": { "maxDuration": 60 } },
+  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
 }
