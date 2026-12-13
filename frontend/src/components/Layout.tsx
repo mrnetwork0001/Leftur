@@ -5,6 +5,7 @@ import { Button, Logo, NetworkBadge } from "./ui";
 import { WalletButton } from "./WalletButton";
 import { config, FAUCET_URL } from "../lib/config";
 import { NetworkSwitch } from "./NetworkSwitch";
+import { Tour, TourButton } from "./Tour";
 import { AppTabBar, LandingDrawer, MobileMark, pageTitle } from "./MobileNav";
 
 const appLinks = [
@@ -88,6 +89,7 @@ export function Layout() {
     <div className="relative isolate flex min-h-screen flex-col">
       <StreamField />
       <header
+        data-tour-fixed
         className="sticky top-0 z-30 border-b border-white/[0.06] bg-ink/75 backdrop-blur-xl"
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
@@ -129,9 +131,14 @@ export function Layout() {
             ) : (
               <>
                 <div className="hidden md:block">
+                  <TourButton />
+                </div>
+                <div className="hidden md:block" data-tour="network">
                   <NetworkSwitch />
                 </div>
-                <WalletButton />
+                <div data-tour="wallet">
+                  <WalletButton />
+                </div>
               </>
             )}
             {isLanding && (
@@ -207,6 +214,7 @@ export function Layout() {
         </div>
       </footer>
       {!isLanding && <AppTabBar />}
+      {!isLanding && !isDocs && <Tour />}
     </div>
   );
 }
@@ -267,7 +275,7 @@ function MoreMenu({
     };
   }, [open]);
   return (
-    <div ref={ref} className="relative" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+    <div ref={ref} data-tour="nav-more" className="relative" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
       <button
         type="button"
         aria-haspopup="true"

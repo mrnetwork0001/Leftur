@@ -63,7 +63,7 @@ export function Exchange() {
         your yield.
       </PageHeader>
 
-      <StatGrid className="mt-10">
+      <StatGrid className="mt-10" tour="exchange-stats">
         <Stat label="Listed now" value={listed.length} hint={`${(streams ?? []).length} streams in total`} />
         <Stat label="ADA locked in vaults" value={fmtAmount(lockedAda, 6, 0)} hint="across every open stream" />
         <Stat label="Best implied APY" value={fmtPct(best)} accent hint="fixed at the moment of purchase" />
@@ -114,7 +114,7 @@ export function Exchange() {
         />
       </div>
 
-      <Glass className="mt-4 overflow-hidden">
+      <Glass className="mt-4 overflow-hidden" tour="listings">
         <div className="hidden grid-cols-[2.2fr_0.9fr_1fr_1.1fr_1fr_0.8fr_0.7fr_0.7fr_auto] gap-4 border-b border-white/[0.06] px-5 py-3.5 lg:grid">
           {HEAD.map((h, i) => (
             <span key={i} className={`label ${i > 1 && i < 8 ? "text-right" : ""}`}>

@@ -176,7 +176,7 @@ export function Payroll() {
       </PageHeader>
 
       <div className="mt-10 grid gap-6 lg:grid-cols-[1.25fr_1fr]">
-        <Glass lit className="min-w-0 overflow-hidden">
+        <Glass lit className="min-w-0 overflow-hidden" tour="payroll">
           <GlassHead title="Payroll run" meta="leftur_vault · mint CreateMany" />
           <div className="space-y-6 p-5 sm:p-6">
             <AssetPicker value={unit} onChange={pick} assets={assets} connected={connected} />

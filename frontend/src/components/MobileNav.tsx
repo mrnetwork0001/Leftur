@@ -5,6 +5,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { config, FAUCET_URL, NETWORKS, switchNetwork, type Network } from "../lib/config";
 import { isDeployed } from "../lib/deployment";
 import { BrandMark, Logo } from "./ui";
+import { startTour, TourGlyph } from "./Tour";
 
 // Phone navigation (below the md breakpoint), after Koinonia's app shell:
 // app pages get a bottom tab bar with a "More" sheet; the landing page gets a
@@ -85,6 +86,7 @@ export function AppTabBar() {
     <>
       <nav
         aria-label="App"
+        data-tour-fixed
         className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-ink/90 backdrop-blur-xl md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
@@ -94,7 +96,7 @@ export function AppTabBar() {
               {({ isActive }) => <Tab active={isActive || (t.to === "/exchange" && pathname.startsWith("/stream/"))} label={t.label === "My streams" ? "Mine" : t.label} icon={t.icon} />}
             </NavLink>
           ))}
-          <button onClick={() => setMore(true)} aria-haspopup="dialog" aria-expanded={more}>
+          <button onClick={() => setMore(true)} aria-haspopup="dialog" aria-expanded={more} data-tour="tab-more">
             <Tab active={more || inMore} label="More" icon={ICONS.more} />
           </button>
         </div>
@@ -140,6 +142,19 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
         <Row to="/attacks" onClick={onClose} hint="Try to cheat the validators">Attack lab</Row>
         <Row to="/docs" onClick={onClose} hint="Guides, protocol, SDK">Docs</Row>
         <Row to="/" onClick={onClose} hint="Landing page">Home</Row>
+        <button
+          onClick={() => {
+            onClose();
+            startTour();
+          }}
+          className="flex w-full items-center justify-between gap-4 border-b border-white/[0.06] px-5 py-4 text-left text-[16px] text-paper active:bg-white/[0.04]"
+        >
+          <span className="flex items-center gap-2.5">
+            <TourGlyph className="h-[18px] w-[18px] text-azure" />
+            Take the tour
+          </span>
+          <span className="text-xs text-mute">A one-minute walk through the app</span>
+        </button>
         <div className="label px-5 pb-2 pt-6">Network</div>
         {(Object.keys(NETWORKS) as Network[]).map((n) => {
           const active = n === config.network;

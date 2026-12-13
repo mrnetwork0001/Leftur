@@ -104,7 +104,7 @@ export function Create() {
       </PageHeader>
 
       <div className="mt-10 grid gap-6 lg:grid-cols-[1fr_1fr]">
-        <Glass lit className="overflow-hidden">
+        <Glass lit className="overflow-hidden" tour="create-terms">
           <GlassHead title="Stream terms" meta="leftur_vault · mint Create" />
           {/* Not a <form>: the segmented controls are plain buttons and would submit one. */}
           <div className="space-y-6 p-6">
@@ -192,7 +192,7 @@ export function Create() {
 
         <div className="space-y-6">
           <LivePosition view={preview} preview policyId={deployment?.vaultHash} />
-          <Glass className="overflow-hidden">
+          <Glass className="overflow-hidden" tour="create-curve">
             <GlassHead title="Unlock curve" meta="linear, floored per block" />
             <div className="px-3 pb-4 pt-2">
               <VestingChart s={preview.stream} height={190} decimals={asset.decimals} ticker={asset.ticker} />

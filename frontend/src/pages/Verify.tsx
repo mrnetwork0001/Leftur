@@ -220,7 +220,7 @@ export function Verify() {
             </ul>
           </Glass>
 
-          <Glass className="overflow-hidden">
+          <Glass className="overflow-hidden" tour="proof">
             <GlassHead title={`Lifecycle on ${config.label}`} meta={`written by just smoke-${config.network}`} />
             <ol className="divide-y divide-white/[0.05]">
               {LIFECYCLE.map(([k, label], i) => (
@@ -239,7 +239,7 @@ export function Verify() {
         </div>
 
         <div className="space-y-6">
-          <Glass lit className="overflow-hidden">
+          <Glass lit className="overflow-hidden" tour="provider">
             <GlassHead title="Chain provider" right={live ? <Pill tone="live">connected</Pill> : <Pill>not set</Pill>} />
             <div className="p-5">
               {!editing && !own && hasDefaultProvider && (

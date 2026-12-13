@@ -98,7 +98,7 @@ export function Portfolio() {
 
   return (
     <div className="mx-auto max-w-page px-5 pt-12">
-      <PageHeader label="My streams" title="Your positions," accent="claimable to the second.">
+      <PageHeader tour="portfolio" label="My streams" title="Your positions," accent="claimable to the second.">
         Position NFTs in your wallet, what each one lets you claim right now, and the ones you have listed.
       </PageHeader>
 
