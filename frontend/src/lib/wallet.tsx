@@ -217,6 +217,30 @@ export function shortAddr(a: string, head = 10, tail = 6) {
   return a.length <= head + tail + 1 ? a : `${a.slice(0, head)}…${a.slice(-tail)}`;
 }
 
+/**
+ * What the connected wallet holds, by unit. A browser wallet is asked directly: it knows its
+ * own state at once and across all of its addresses, where an indexer read of one address lags
+ * and misses the rest. The burner has a single address, read through the provider.
+ */
+export async function readWalletBalances(
+  connection: Connection,
+  provider: Ctx["provider"],
+): Promise<Map<string, bigint> | null> {
+  const sums = new Map<string, bigint>();
+  const add = (unit: string, q: bigint) => sums.set(unit, (sums.get(unit) ?? 0n) + q);
+  if (connection.kind === "cip30") {
+    const { utxos } = await new TxBuilder({ network: config.network, provider: provider ?? undefined }).readPayer(connection.api);
+    for (const u of utxos) for (const [unit, q] of Object.entries(u.value)) add(unit, BigInt(q as bigint));
+    return sums;
+  }
+  if (connection.kind === "burner" && provider) {
+    for (const u of await provider.fetchAddressUTxOs(connection.address))
+      for (const a of u.output.amount) add(a.unit, BigInt(a.quantity));
+    return sums;
+  }
+  return null;
+}
+
 /** Sign and submit a built transaction with whichever wallet built it. */
 export async function signAndSubmit(built: { sign(): Promise<unknown>; submit(): Promise<unknown>; txHash: string }) {
   await built.sign();

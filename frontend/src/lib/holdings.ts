@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTick, WALLET_POLL_MS } from "./assets";
-import { useWallet } from "./wallet";
+import { readWalletBalances, useWallet } from "./wallet";
 
 /** Units and lovelace held by the connected wallet, re-read after every transaction. */
 export function useHoldings() {
@@ -14,17 +14,10 @@ export function useHoldings() {
       return;
     }
     let cancelled = false;
-    provider
-      .fetchAddressUTxOs(address)
-      .then((utxos) => {
-        if (cancelled) return;
-        setH({
-          units: new Set(utxos.flatMap((u) => u.output.amount.map((a) => a.unit))),
-          lovelace: utxos.reduce(
-            (s, u) => s + BigInt(u.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0"),
-            0n,
-          ),
-        });
+    readWalletBalances(connection, provider)
+      .then((sums) => {
+        if (cancelled || !sums) return;
+        setH({ units: new Set(sums.keys()), lovelace: sums.get("lovelace") ?? 0n });
       })
       .catch(() => !cancelled && setH((prev) => prev ?? { units: new Set(), lovelace: 0n }));
     return () => {

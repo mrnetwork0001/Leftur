@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { deserializeAddress } from "@meshsdk/core";
 import { config } from "./config";
 import { decimalsOf, tickerOf, type AssetInfo } from "./streams";
-import { useWallet } from "./wallet";
+import { readWalletBalances, useWallet } from "./wallet";
 
 export const ADA = "lovelace";
 
@@ -51,14 +51,9 @@ export function useWalletAssets(): WalletAssets {
     let cancelled = false;
     // Only the first read shows as loading; background refreshes keep the last figures on screen.
     setState((s) => (s.lovelace === null ? { ...s, loading: true } : s));
-    provider
-      .fetchAddressUTxOs(address)
-      .then((utxos) => {
-        if (cancelled) return;
-        const sums = new Map<string, bigint>();
-        for (const u of utxos) {
-          for (const a of u.output.amount) sums.set(a.unit, (sums.get(a.unit) ?? 0n) + BigInt(a.quantity));
-        }
+    readWalletBalances(connection, provider)
+      .then((sums) => {
+        if (cancelled || !sums) return;
         const tokens = [...sums]
           .filter(([unit, q]) => unit !== ADA && q > 1n && unit.slice(0, 56) !== positionPolicy)
           .map(([unit, quantity]) => ({ unit, quantity }))
@@ -70,6 +65,7 @@ export function useWalletAssets(): WalletAssets {
     return () => {
       cancelled = true;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the connection changes with its address
   }, [provider, address, version, positionPolicy, tick]);
 
   return state;
