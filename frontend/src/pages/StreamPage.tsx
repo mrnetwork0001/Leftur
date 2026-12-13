@@ -95,7 +95,7 @@ export function StreamPage() {
           right={
             <div className="flex flex-wrap gap-2">
               <StatePill state={view.state} />
-              {view.demo ? <Pill tone="demo">demo sample</Pill> : <Pill tone={config.testnet ? "live" : "listed"} dot>{config.network}</Pill>}
+              {view.demo ? <Pill tone="demo">demo sample</Pill> : <Pill tone={config.testnet ? "listed" : "live"} dot>{config.network}</Pill>}
             </div>
           }
         />

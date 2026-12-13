@@ -109,7 +109,7 @@ export function Revenue() {
         accent="makes money."
         right={
           live ? (
-            <Pill tone={config.testnet ? "live" : "listed"} dot>
+            <Pill tone={config.testnet ? "listed" : "live"} dot>
               reading {config.network}
             </Pill>
           ) : (

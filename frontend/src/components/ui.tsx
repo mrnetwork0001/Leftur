@@ -377,7 +377,7 @@ export function Address({
 export function NetworkBadge({ compact = false }: { compact?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.12em] text-dim">
-      <span className={`h-1.5 w-1.5 animate-pulse-dot rounded-full ${config.testnet ? "bg-stream" : "bg-listed"}`} />
+      <span className={`h-1.5 w-1.5 animate-pulse-dot rounded-full ${config.testnet ? "bg-listed" : "bg-stream"}`} />
       {config.network}
       {!compact && (
         <span className="text-faint">{config.testnet ? "· test ADA" : "· real ADA"}</span>

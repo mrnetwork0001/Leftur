@@ -54,7 +54,7 @@ export function Exchange() {
         accent="for sale."
         right={
           <div className="flex flex-wrap gap-2">
-            {live ? <Pill tone={config.testnet ? "live" : "listed"} dot>live · {config.network}</Pill> : <Pill tone="demo">demo samples</Pill>}
+            {live ? <Pill tone={config.testnet ? "listed" : "live"} dot>live · {config.network}</Pill> : <Pill tone="demo">demo samples</Pill>}
             {params?.paused && <Pill tone="refused">protocol paused</Pill>}
           </div>
         }

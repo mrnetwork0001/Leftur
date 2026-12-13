@@ -87,7 +87,7 @@ export function ConnectModal({ onClose }: { onClose: () => void }) {
             <div>
               <div className="flex items-center gap-3">
                 <Logo withWord={false} />
-                <Pill tone={config.testnet ? "live" : "listed"} dot>
+                <Pill tone={config.testnet ? "listed" : "live"} dot>
                   {config.network}
                 </Pill>
               </div>

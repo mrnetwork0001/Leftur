@@ -144,7 +144,7 @@ function TxModal({ state, onClose }: { state: Exclude<TxState, { kind: "idle" }>
             <div className="min-w-0">
               <div className="flex items-center gap-3">
                 <Logo withWord={false} />
-                <Pill tone={config.testnet ? "live" : "listed"} dot>
+                <Pill tone={config.testnet ? "listed" : "live"} dot>
                   {config.network}
                 </Pill>
               </div>

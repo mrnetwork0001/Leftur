@@ -149,7 +149,7 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
               onClick={() => (active ? onClose() : switchNetwork(n))}
               className="flex w-full items-center gap-3 border-b border-white/[0.06] px-5 py-4 text-left active:bg-white/[0.04]"
             >
-              <span className={`h-2 w-2 rounded-full ${NETWORKS[n].testnet ? "bg-stream" : "bg-listed"}`} />
+              <span className={`h-2 w-2 rounded-full ${NETWORKS[n].testnet ? "bg-listed" : "bg-stream"}`} />
               <span className="flex-1 text-[16px] text-paper">
                 {NETWORKS[n].label}
                 {!isDeployed(n) && <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.12em] text-faint">not deployed</span>}

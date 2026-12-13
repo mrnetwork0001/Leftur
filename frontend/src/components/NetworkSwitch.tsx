@@ -11,7 +11,7 @@ const BLURB: Record<Network, string> = {
   mainnet: "Real ADA, the live contracts.",
 };
 
-const dot = (n: Network) => (NETWORKS[n].testnet ? "bg-stream" : "bg-listed");
+const dot = (n: Network) => (NETWORKS[n].testnet ? "bg-listed" : "bg-stream");
 
 export function NetworkSwitch() {
   const [open, setOpen] = useState(false);
@@ -39,7 +39,7 @@ export function NetworkSwitch() {
         className={`inline-flex h-8 items-center gap-2 rounded-full border px-3 font-mono text-[10.5px] uppercase tracking-[0.12em] transition ${
           config.testnet
             ? "border-white/10 bg-white/[0.03] text-dim hover:border-white/20 hover:text-paper"
-            : "border-listed/40 bg-listed/[0.08] text-listed hover:border-listed/60"
+            : "border-stream/40 bg-stream/[0.08] text-stream hover:border-stream/60"
         }`}
       >
         <span className={`h-1.5 w-1.5 rounded-full ${dot(config.network)}`} />
