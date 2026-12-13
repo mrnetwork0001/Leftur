@@ -277,8 +277,9 @@ just frontend      # build, install, serve http://localhost:5173
   - `/docs`: the user guide, the SDK, the CLI and the MCP setup.
 - **Network.** Preprod is the default. The header switch moves the whole app
   to Mainnet (green) and back to Preprod (amber).
-- **Guided tour.** A short tour starts on the first visit to `/exchange`. The
-  **Tour** button in the header replays it, and `?tour=1` on any page starts it.
+- **Guided tour.** A short tour starts on the first visit to `/exchange`,
+  `/create` or `/verify`. The **Tour** button in the header replays it, and
+  `?tour=1` on any page starts it.
 
 [`DEMO.md`](DEMO.md) walks through the whole lifecycle in about five minutes.
 
