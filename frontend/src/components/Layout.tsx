@@ -1,3 +1,4 @@
+import { StreamField } from "./StreamField";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Button, Logo, NetworkBadge } from "./ui";
@@ -112,7 +113,8 @@ export function Layout() {
                   ];
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="relative isolate flex min-h-screen flex-col">
+      <StreamField />
       <header
         className="sticky top-0 z-30 border-b border-white/[0.06] bg-ink/75 backdrop-blur-xl"
         style={{ paddingTop: "env(safe-area-inset-top)" }}
