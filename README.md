@@ -38,6 +38,8 @@ demo is recorded in the app with real transactions: a tUSD stream created
 on Preprod, a listing bought and claimed, the swap comparing DEX quotes, and
 the Mainnet USDM purchase from the [Mainnet](#mainnet) table below.
 
+![The Leftur exchange on Preprod: streams for sale with their discount and implied APY](docs/images/exchange.jpg)
+
 ## Team
 
 Team **Netlayer Labs**.
@@ -527,7 +529,8 @@ leftur/
 ├── frontend/      Vite + React + Tailwind dApp (Preprod and Mainnet), api/mcp.ts for agents
 ├── deployments/   Script hashes and tx hashes per network
 ├── blueprint/     CIP-57 blueprint (build output of on-chain/)
-└── spec/          Protocol specification
+├── spec/          Protocol specification
+└── docs/images/   README screenshots
 ```
 
 ## Status and limits
