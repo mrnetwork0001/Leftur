@@ -37,13 +37,18 @@ const PEOPLE = [
 const STEPS: { title: string; method: string; body: string }[] = [
   {
     title: "Create",
-    method: "leftur_vault · mint Create",
-    body: "A sponsor locks ADA or a native token with a start, an end and a recovery date, pays the 0.25% creation fee, and mints a 1-of-1 Position NFT to any address.",
+    method: "leftur_vault · mint Create / CreateMany",
+    body: "A sponsor locks ADA or a native token with a start, an end and a recovery date, pays the 0.25% creation fee, and mints a 1-of-1 Position NFT to any address. Payroll opens a stream for every recipient in one transaction.",
   },
   {
     title: "Claim",
     method: "leftur_vault · spend Claim",
     body: "Whoever holds the NFT claims what has vested so far. contracts-library linear vesting keeps the exact remainder locked, with the same datum.",
+  },
+  {
+    title: "Split",
+    method: "leftur_vault · spend SplitPosition",
+    body: "The holder cuts a position in two, say 40% and 60%, on the same schedule. The old NFT burns and two new ones mint, so one part can be sold and the other kept.",
   },
   {
     title: "List",
@@ -53,7 +58,12 @@ const STEPS: { title: string; method: string; body: string }[] = [
   {
     title: "Buy",
     method: "leftur_market · spend Buy",
-    body: "One transaction: the buyer pays the ask, the seller gets the ask minus 0.5%, the treasury gets the fee, and the NFT moves to the buyer.",
+    body: "One transaction: the buyer pays the ask, the seller gets the ask minus 0.5% plus the ADA deposit back, the treasury gets the fee, and the NFT moves to the buyer.",
+  },
+  {
+    title: "Offer",
+    method: "leftur_offer · spend Accept",
+    body: "Anyone can bid ADA on any position, listed or not. The holder accepts in one transaction: NFT to the bidder, ADA to the holder, 0.5% to the treasury. The bidder can withdraw until then.",
   },
   {
     title: "Close",
@@ -68,6 +78,10 @@ const STATES: { action: string; cells: [Cell, Cell, Cell] }[] = [
   { action: "List for sale", cells: [{ who: "Holder", tone: "ok" }, { who: "Already listed", tone: "no" }, { who: "—", tone: "no" }] },
   { action: "Buy", cells: [{ who: "—", tone: "no" }, { who: "Anyone who pays the ask", tone: "ok" }, { who: "—", tone: "no" }] },
   { action: "Cancel the listing", cells: [{ who: "—", tone: "no" }, { who: "Seller's key only", tone: "ok" }, { who: "—", tone: "no" }] },
+  { action: "Split in two", cells: [{ who: "Holder", tone: "ok" }, { who: "Cancel the listing first", tone: "no" }, { who: "—", tone: "no" }] },
+  { action: "Make an offer", cells: [{ who: "Anyone", tone: "ok" }, { who: "Anyone", tone: "ok" }, { who: "—", tone: "no" }] },
+  { action: "Accept an offer", cells: [{ who: "Holder", tone: "ok" }, { who: "Cancel the listing first", tone: "no" }, { who: "—", tone: "no" }] },
+  { action: "Withdraw an offer", cells: [{ who: "Bidder's key only", tone: "ok" }, { who: "Bidder's key only", tone: "ok" }, { who: "Bidder's key only", tone: "ok" }] },
   { action: "Final claim and burn", cells: [{ who: "Holder, after the end date", tone: "ok" }, { who: "—", tone: "no" }, { who: "Done", tone: "note" }] },
   {
     action: "Recover the remainder",
@@ -77,7 +91,7 @@ const STATES: { action: string; cells: [Cell, Cell, Cell] }[] = [
       { who: "Nothing left", tone: "no" },
     ],
   },
-  { action: "Pause (Settings admin)", cells: [{ who: "Claims stay open", tone: "note" }, { who: "Buys blocked, cancel open", tone: "note" }, { who: "—", tone: "no" }] },
+  { action: "Pause (Settings admin)", cells: [{ who: "Claims and splits open, accepting blocked", tone: "note" }, { who: "Buys blocked, cancel open", tone: "note" }, { who: "Withdrawals open", tone: "note" }] },
 ];
 
 const REFUSALS: [string, string, string][] = [
@@ -89,13 +103,15 @@ const REFUSALS: [string, string, string][] = [
   ["Reference a fake Settings UTxO with a 0% fee", "Settings NFT policy is a validator parameter", "market_buy_with_counterfeit_zero_fee_settings_fails"],
   ["Cancel someone else's listing", "Cancel needs the seller's payment key signature", "market_cancel_by_buyer_fails"],
   ["Empty the vault and keep the NFT trading", "the final claim must burn the NFT", "vault_final_claim_without_burn_fails"],
+  ["Split a stream into parts worth more than it", "the two parts' totals must add up to the original's, no more", "split_with_inflated_totals_fails"],
+  ["Accept an offer and keep the Position NFT", "the bidder must receive the NFT named in the offer", "offer_accept_without_delivering_the_nft_fails"],
 ];
 
 const FEES = [
-  ["01", "Trade fee", "0.50%", "of the ask on every sale", "Enforced by leftur_market Buy. Paid in the ask asset, to the treasury address in Settings."],
+  ["01", "Trade fee", "0.50%", "of the price on every sale", "Enforced by leftur_market Buy and leftur_offer Accept. Paid in the sale asset, to the treasury address in Settings."],
   ["02", "Creation fee", "0.25%", "of each locked asset", "Enforced by the Position NFT policy at mint. No fee, no NFT."],
   ["03", "Fee cap", "10%", "hard limit in the validators", "A Settings admin, or a stolen admin key, cannot set a fee above it."],
-  ["04", "Pause", "Create · Buy", "are the only things it stops", "Claims, cancels and recovery stay open, so funds are never frozen."],
+  ["04", "Pause", "Create · Sell", "are the only things it stops", "Claims, splits, cancels, offer withdrawals and recovery stay open, so funds are never frozen."],
 ];
 
 const FAQ: [string, ReactNode][] = [
@@ -223,7 +239,7 @@ export function Landing() {
 
       {/* 02 Lifecycle */}
       <Section id="lifecycle" className="!pt-0">
-        <SectionHead index="02" label="How it works" title="From the lock to the last unlock." accent="Five verbs.">
+        <SectionHead index="02" label="How it works" title="From the lock to the last unlock." accent="Seven verbs.">
           Each step is one transaction, and each is checked by a validator, not by this website.
         </SectionHead>
         <div className="mt-12 grid gap-6 lg:grid-cols-[1fr_1.05fr]">
@@ -395,7 +411,7 @@ export function Landing() {
             [
               [["contracts"], "contracts-library · vesting/linear", "Unlock maths, exact remainders, no merging of streams, datum immutability. Called unmodified on every claim."],
               [["contracts"], "contracts-library · settings", "Fee rates, treasury and pause flag in one authenticated UTxO, changed through propose and apply."],
-              [["aiken", "cardano"], "Aiken on Cardano", "Two validators: the vault (Position NFT policy and vesting spend in one script) and the market."],
+              [["aiken", "cardano"], "Aiken on Cardano", "Three validators: the vault (Position NFT policy and vesting spend in one script), the market and the offer book."],
               [["mesh", "yaci"], "MeshJS · Yaci DevKit", "The SDK, CLI and this app share one transaction builder, tested end to end on a local devnet."],
             ] as [string[], string, string][]
           ).map(([logos, k, v]) => (
