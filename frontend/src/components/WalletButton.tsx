@@ -22,7 +22,10 @@ export function WalletButton() {
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
-  const panel = "glass absolute right-0 z-40 mt-2 w-[22rem] p-2 animate-rise";
+  // Not .glass: that class is position: relative and see-through, which put the panel in the
+  // header's flow and let the page show through it. The header cluster is nowrap, so wrap again.
+  const panel =
+    "absolute right-0 top-full z-40 mt-2 w-[22rem] whitespace-normal rounded-2xl border border-white/10 bg-[#0c0f18] p-2 shadow-2xl shadow-black/60 backdrop-blur-xl animate-rise max-sm:fixed max-sm:inset-x-3 max-sm:top-14 max-sm:w-auto";
 
   if (connection.kind !== "none") {
     const label = connection.kind === "cip30" ? connection.name : "Burner";
@@ -40,7 +43,7 @@ export function WalletButton() {
               <div className="mt-3 space-y-2 text-sm">
                 <Row k="Wallet" v={<span className="capitalize">{label}</span>} />
                 <Row k="Network" v={config.label} />
-                <Row k="Signs" v="Create, claim, list, buy, cancel" />
+                <Row k="Signs" v="Create, claim, list, buy, bid, split" />
               </div>
             </div>
             <button

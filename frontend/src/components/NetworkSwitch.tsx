@@ -53,7 +53,7 @@ export function NetworkSwitch() {
         <div
           role="listbox"
           aria-label="Network"
-          className="absolute right-0 top-11 z-40 w-[290px] animate-rise rounded-2xl border border-white/10 bg-[#0c0f18]/95 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl"
+          className="absolute right-0 top-11 z-40 w-[290px] animate-rise whitespace-normal rounded-2xl border border-white/10 bg-[#0c0f18]/95 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl"
         >
           <div className="label px-3 pb-1.5 pt-2">Network</div>
           {(Object.keys(NETWORKS) as Network[]).map((n) => {
